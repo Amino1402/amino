@@ -459,6 +459,45 @@ html[data-theme="galaxy"] .hsk-level-pill{background:#34276e;color:#e7ddff}
 .trk-check{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12.5px;color:#59418d}
 .trk-card input[type=checkbox]{width:auto;margin:0}
 </style>
+<style id="uidStyle">
+#uidPage{margin-top:10px;background:#fff;padding:18px;border-radius:14px;box-shadow:0 2px 10px #0001;color:#292536}
+#uidBack,#uidDetailBack{width:38px;height:34px;padding:0;font-size:23px;line-height:1;border-radius:9px;display:inline-grid;place-items:center;margin-bottom:10px}
+#uidPage h2{margin:2px 0 4px;color:var(--t0)}
+#uidPage h4{margin:16px 0 6px;color:var(--t0);font-size:14px}
+#uidPage .uid-hint{margin:0 0 10px;font-size:12px;opacity:.75;line-height:1.5}
+#uidGate{max-width:430px;margin:24px auto;padding:18px;border:1px solid var(--t10);border-radius:14px;background:var(--t11);text-align:center;line-height:1.6}
+#uidMyUid{display:block;max-width:100%;overflow-wrap:anywhere;padding:9px 10px;margin:10px 0;background:#f1edfa;border-radius:7px;color:#38245e}
+#uidGate[hidden],#uidContent[hidden],#uidListView[hidden],#uidDetailView[hidden]{display:none!important}
+#uidSearch{width:100%;margin:6px 0}
+#uidSummary{font-size:12px;opacity:.8;margin:4px 2px 10px}
+#uidList{display:grid;gap:8px}
+.uid-pick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;border-radius:12px;background:var(--t5);color:#292536;border:1px solid var(--t4)}
+.uid-pick.me{border-color:var(--t0)}
+.uid-pick b{color:var(--t0);display:block}
+.uid-pick small{display:block;font-size:11px;opacity:.75;margin-top:2px;overflow-wrap:anywhere}
+.uid-pick .arrow{margin-left:auto;opacity:.5}
+.uid-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#9ca3af}
+.uid-dot.on{background:#22c55e;box-shadow:0 0 0 3px #22c55e22}
+.uid-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-size:18px;font-weight:700;color:var(--t0)}
+.uid-code{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.uid-code code{flex:1;min-width:0;font-size:11px;padding:6px 8px;border-radius:7px;background:#fff;color:#38245e;overflow-wrap:anywhere}
+.uid-code button{padding:6px 10px;font-size:12px}
+.uid-box{padding:11px 12px;border-radius:12px;background:var(--t5);border:1px solid var(--t4);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.uid-box a{color:var(--t0);font-weight:700}
+.uid-sess{padding:11px 12px;border-radius:12px;background:var(--t5);border:1px solid var(--t4);margin-bottom:8px;font-size:13px;line-height:1.6}
+.uid-sess-top{font-weight:700;color:var(--t0)}
+.uid-sess-live{color:#16a34a;font-weight:700}
+.uid-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.uid-chip{padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--t4);font-size:12px}
+.uid-note{width:100%;min-height:60px;padding:8px;border-radius:8px;font:inherit;font-size:13px;resize:vertical}
+.uid-note-state{font-size:11px;opacity:.75}
+html[data-theme="rabbit"] #uidPage{background:#fff7fb;border:3px solid #ffb8d4;border-radius:26px;box-shadow:0 7px 0 #ffc0d9,0 18px 30px rgba(201,54,115,.14)}
+html[data-theme="rabbit"] #uidPage h2,html[data-theme="rabbit"] #uidPage h4,html[data-theme="rabbit"] .uid-head{color:#c93673}
+html[data-theme="galaxy"] #uidPage{background:var(--gx-panel);color:var(--gx-ink);border:1px solid var(--gx-edge);box-shadow:0 0 22px var(--gx-glow),inset 0 0 26px rgba(120,100,255,.10)}
+html[data-theme="galaxy"] .uid-pick,html[data-theme="galaxy"] .uid-box,html[data-theme="galaxy"] .uid-sess,html[data-theme="galaxy"] #uidGate{background:var(--gx-card);color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="galaxy"] .uid-chip{background:#0b0922;color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{background:#0b0922;color:#ffe08a}
+</style>
 </head>
 <body>
 <button id="menuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu">☰</button>
@@ -762,6 +801,35 @@ html[data-theme="galaxy"] .hsk-level-pill{background:#34276e;color:#e7ddff}
     <span id="notesSaveState" class="notes-save-state"></span>
   </div>
   <div id="notesList"></div>
+</section>
+<section id="uidPage" hidden>
+  <button id="uidBack" type="button" aria-label="Quay lại phòng chat" title="Quay lại phòng chat">←</button>
+  <h2>🪪 Hồ sơ UID</h2>
+  <div id="uidGate" hidden>
+    <p>🔒 UID của bạn chưa được cấp quyền xem hồ sơ. Hãy gửi UID bên dưới cho chủ phòng để được duyệt.</p>
+    <code id="uidMyUid"></code>
+    <button id="uidCopyMine" type="button">Copy UID</button>
+  </div>
+  <div id="uidContent" hidden>
+    <p class="uid-hint" id="uidStatus"></p>
+    <div id="uidListView">
+      <input id="uidSearch" type="search" placeholder="🔍 Tìm theo tên hoặc UID..." autocomplete="off">
+      <div id="uidSummary"></div>
+      <div id="uidList"></div>
+    </div>
+    <div id="uidDetailView" hidden>
+      <button id="uidDetailBack" type="button" aria-label="Về danh sách UID" title="Về danh sách UID">←</button>
+      <div class="uid-head"><span class="uid-dot" id="uidDetailDot"></span><span id="uidDetailName"></span></div>
+      <div class="uid-code"><code id="uidDetailCode"></code><button id="uidDetailCopy" type="button">Copy</button></div>
+      <h4>📱 Thiết bị</h4>
+      <div class="uid-box" id="uidDeviceBox"></div>
+      <h4>🕘 Lịch sử đăng nhập</h4>
+      <div id="uidSessions"></div>
+      <h4>📝 Ghi chú</h4>
+      <textarea id="uidNoteBox" class="uid-note" maxlength="500" placeholder="Ghi chú riêng về UID này (đã duyệt, của ai...)"></textarea>
+      <div class="uid-note-state" id="uidNoteState"></div>
+    </div>
+  </div>
 </section>
 <section id="hskPage" hidden>
   <button id="hskBack" type="button" aria-label="Quay lại phòng chat" title="Quay lại phòng chat">←</button>
@@ -4273,6 +4341,7 @@ $("chat").hidden=false;
 $("welcome").textContent="Xin chào, "+displayName+" 💜";
 if(window.YT?.Player)createPlayer();
 startPresence();
+uidRecordSelf();
 startSystemMessageCleanup();
 setupMapControls();
 setupHskControls();
@@ -4614,6 +4683,266 @@ await notesSyncCloud();
 if(notesCurrent&&!notesList.includes(notesCurrent))notesList.unshift(notesCurrent);
 notesRender();
 }
+/* HỒ SƠ UID (gõ 1402): danh sách uid -> chọn để xem thiết bị + lịch sử đăng nhập (vào mục nào, bao lâu). Chỉ uid có diaryAccess xem được. */
+const UID_SECTIONS={chat:"💬 Phòng chat",diary:"📅 Nhật ký",camera:"📸 Chụp ảnh",map:"🗺️ Bản đồ",hsk:"📚 HSK",notes:"📝 Note",garden:"🌱 Vườn",uid:"🪪 Hồ sơ UID"};
+const UID_IPHONES={"375x667x2":"iPhone 6/7/8/SE (2020/2022)","414x736x3":"iPhone 6/7/8 Plus","375x812x3":"iPhone X/XS/11 Pro/12 mini/13 mini","414x896x2":"iPhone XR/11","414x896x3":"iPhone XS Max/11 Pro Max","390x844x3":"iPhone 12/12 Pro/13/13 Pro/14","428x926x3":"iPhone 12/13 Pro Max/14 Plus","393x852x3":"iPhone 14 Pro/15/15 Pro/16","430x932x3":"iPhone 14 Pro Max/15 Plus/15 Pro Max/16 Plus","402x874x3":"iPhone 16 Pro","440x956x3":"iPhone 16 Pro Max"};
+async function uidDevice(){
+const ua=navigator.userAgent||"";
+let os="Khác",model="";
+const w=Math.min(screen.width||0,screen.height||0),h=Math.max(screen.width||0,screen.height||0),dpr=Math.round((window.devicePixelRatio||1)*10)/10;
+const isIpad=/iPad/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+if(/iPhone|iPod/i.test(ua)){
+os="iOS "+((ua.match(/OS (\d+)[_\d]*/)||[])[1]||"");
+model=UID_IPHONES[w+"x"+h+"x"+dpr]||("iPhone (màn "+w+"x"+h+")");
+if(UID_IPHONES[w+"x"+h+"x"+dpr])model+=" (đoán theo màn hình)";
+}else if(isIpad){os="iPadOS";model="iPad (màn "+w+"x"+h+")";}
+else if(/Android/i.test(ua)){
+os="Android "+((ua.match(/Android (\d+[.\d]*)/)||[])[1]||"");
+try{
+const hi=await navigator.userAgentData?.getHighEntropyValues?.(["model","platformVersion"]);
+if(hi?.model)model=hi.model;
+if(hi?.platformVersion)os="Android "+String(hi.platformVersion).split(".")[0];
+}catch(_){}
+if(!model){const m=ua.match(/Android [\d.]+;\s*([^;)]+?)(?:\s+Build|\))/);if(m&&m[1]&&m[1]!=="K")model=m[1].trim();}
+if(!model)model="Điện thoại Android";
+}else if(/Windows/i.test(ua)){os="Windows";model="Máy tính Windows";}
+else if(/Mac OS X|Macintosh/i.test(ua)){os="macOS";model="Máy Mac";}
+else if(/CrOS/i.test(ua)){os="ChromeOS";model="Chromebook";}
+else if(/Linux/i.test(ua)){os="Linux";model="Máy tính Linux";}
+let br="Trình duyệt khác";
+if(/Edg\//.test(ua))br="Edge";
+else if(/OPR\/|Opera/.test(ua))br="Opera";
+else if(/SamsungBrowser/.test(ua))br="Samsung Internet";
+else if(/Firefox|FxiOS/.test(ua))br="Firefox";
+else if(/CriOS|Chrome/.test(ua))br="Chrome";
+else if(/Safari/.test(ua))br="Safari";
+return{os:os.trim().slice(0,40),browser:br,model:model.slice(0,80),screen:w+"x"+h+" @"+dpr+"x"};
+}
+async function uidRecordSelf(){
+if(!user||!db)return;
+const now=Date.now();
+let dev={os:"",browser:"",model:"",screen:""};
+try{dev=await uidDevice();}catch(_){}
+const deviceText=(dev.model+" · "+dev.os+" · "+dev.browser+" · "+dev.screen).slice(0,120);
+try{
+await runTransaction(ref(db,`uidProfiles/${user.uid}`),cur=>{
+const old=(cur&&typeof cur==="object")?cur:{};
+const log=String(old.nameLog||"").split(" · ").filter(Boolean);
+if(!log.includes(displayName))log.push(displayName);
+let nameLog=log.slice(-8).join(" · ");
+while(nameLog.length>400&&log.length>1){log.shift();nameLog=log.join(" · ");}
+return{uid:user.uid,name:displayName,nameLog:nameLog.slice(0,400),firstSeen:Number(old.firstSeen)||now,lastSeen:now,visits:(Number(old.visits)||0)+1,device:deviceText,model:dev.model,os:dev.os,browser:dev.browser,screen:dev.screen};
+});
+}catch(error){console.warn("Không lưu được hồ sơ UID (kiểm tra Firebase Rules):",error);}
+uidStartSession(now);
+}
+/* ---- theo dõi phiên đăng nhập: mỗi lần đăng nhập là 1 phiên, cộng dồn thời gian ở từng mục ---- */
+let uidSess=null,uidSessTimer=null,uidSessDirty=false;
+function uidCurSection(){
+const open=id=>{const e=$(id);return e&&!e.hidden;};
+if(open("diaryCameraModal"))return"camera";
+if(open("gardenPage"))return"garden";
+if(open("mapPage"))return"map";
+if(open("diaryPage"))return"diary";
+if(open("hskPage"))return"hsk";
+if(open("notesPage"))return"notes";
+if(open("uidPage"))return"uid";
+if(open("chat"))return"chat";
+return null;
+}
+function uidStartSession(now){
+if(uidSess||!user||!db)return;
+uidSess={id:push(ref(db,`uidSessions/${user.uid}`)).key,startedAt:now,lastAt:now,ms:{},lastTick:now};
+uidSessFlush();
+uidSessTimer=setInterval(()=>{
+const t=Date.now(),delta=Math.min(t-uidSess.lastTick,3000);uidSess.lastTick=t;
+if(document.hidden)return;
+const sec=uidCurSection();
+if(sec){uidSess.ms[sec]=(uidSess.ms[sec]||0)+delta;uidSessDirty=true;}
+if(uidSessDirty&&t-uidSess.lastAt>=20000)uidSessFlush();
+},1000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)uidSessFlush();});
+window.addEventListener("pagehide",uidSessFlush);
+}
+function uidSessFlush(){
+if(!uidSess||!user||!db)return;
+uidSess.lastAt=Date.now();uidSessDirty=false;
+const sections={};
+for(const [k,v] of Object.entries(uidSess.ms)){const sec=Math.round(v/1000);if(sec>0)sections[k]=sec;}
+const payload={startedAt:uidSess.startedAt,lastAt:uidSess.lastAt};
+if(Object.keys(sections).length)payload.sections=sections;
+set(ref(db,`uidSessions/${user.uid}/${uidSess.id}`),payload).catch(()=>{});
+}
+/* ---- giao diện ---- */
+let uidProfiles={},uidNotes={},uidSessionsData={},uidUnsubs=[],uidSessUnsub=null,uidTimer=null,uidLastAccess=null,uidSelected=null,uidNoteTimer=null;
+function uidFmt(ts){return Number(ts)?new Date(Number(ts)).toLocaleString("vi-VN"):"không rõ";}
+function uidDur(sec){
+sec=Math.max(0,Math.round(sec));
+const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+if(h)return h+" giờ "+m+" phút";
+if(m)return m+" phút "+s+" giây";
+return s+" giây";
+}
+function uidIsOnline(uid){const p=presenceForMap?.[uid];return !!p&&Object.keys(p.connections||{}).length>0;}
+function uidStopLive(){
+uidUnsubs.forEach(fn=>{try{fn()}catch(_){}});uidUnsubs=[];
+if(uidSessUnsub){try{uidSessUnsub()}catch(_){}uidSessUnsub=null;}
+}
+function uidAddInfo(box,label,value){if(!value)return;const line=document.createElement("div");line.textContent=label+": "+value;box.append(line);}
+function uidRenderList(){
+const list=$("uidList");if(!list)return;
+const q=($("uidSearch").value||"").trim().toLocaleLowerCase();
+const ids=new Set([...Object.keys(uidProfiles||{}),...Object.keys(uidNotes||{})]);
+const rows=[];
+for(const uid of ids){
+const p=uidProfiles[uid]||{};
+const name=p.name||sharedLocationsData?.[uid]?.name||presenceForMap?.[uid]?.name||"Chưa rõ tên";
+if(q&&!(name+" "+uid+" "+(p.nameLog||"")).toLocaleLowerCase().includes(q))continue;
+rows.push({uid,p,name,online:uidIsOnline(uid)});
+}
+rows.sort((a,b)=>Number(b.online)-Number(a.online)||(Number(b.p.lastSeen)||0)-(Number(a.p.lastSeen)||0));
+$("uidSummary").textContent=rows.length+" UID · "+rows.filter(r=>r.online).length+" đang online";
+list.replaceChildren();
+if(!rows.length){const e=document.createElement("div");e.className="notes-empty";e.textContent="Chưa có UID nào.";list.append(e);return;}
+for(const r of rows){
+const btn=document.createElement("button");btn.type="button";btn.className="uid-pick"+(r.uid===user?.uid?" me":"");
+const dot=document.createElement("span");dot.className="uid-dot"+(r.online?" on":"");
+const wrap=document.createElement("span");wrap.style.minWidth="0";
+const nm=document.createElement("b");nm.textContent=r.name+(r.uid===user?.uid?" (Bạn)":"");
+const sub=document.createElement("small");
+sub.textContent=(r.p.model?r.p.model+" · ":"")+(r.online?"đang online":"vào lần cuối "+uidFmt(r.p.lastSeen))+" · "+r.uid.slice(0,8)+"…";
+wrap.append(nm,sub);
+const arrow=document.createElement("span");arrow.className="arrow";arrow.textContent="›";
+btn.append(dot,wrap,arrow);
+btn.addEventListener("click",()=>uidSelect(r.uid));
+list.append(btn);
+}
+}
+function uidRenderDetail(){
+const uid=uidSelected;if(!uid)return;
+const p=uidProfiles[uid]||{};
+$("uidDetailName").textContent=(p.name||presenceForMap?.[uid]?.name||"Chưa rõ tên")+(uid===user?.uid?" (Bạn)":"");
+$("uidDetailDot").className="uid-dot"+(uidIsOnline(uid)?" on":"");
+$("uidDetailCode").textContent=uid;
+const dev=$("uidDeviceBox");dev.replaceChildren();
+uidAddInfo(dev,"Dòng máy",p.model);
+uidAddInfo(dev,"Hệ điều hành",p.os);
+uidAddInfo(dev,"Trình duyệt",p.browser);
+uidAddInfo(dev,"Màn hình",p.screen);
+if(!p.model&&!p.os&&!p.browser)uidAddInfo(dev,"Thiết bị",p.device||"Chưa có dữ liệu (người này chưa vào bằng bản mới)");
+uidAddInfo(dev,"Tên đã dùng",p.nameLog);
+uidAddInfo(dev,"Lần đầu thấy",Number(p.firstSeen)?uidFmt(p.firstSeen):"");
+uidAddInfo(dev,"Số lần đăng nhập",p.visits!=null?String(Number(p.visits)||0):"");
+const loc=sharedLocationsData?.[uid];
+if(loc&&Number.isFinite(Number(loc.lat))&&Number.isFinite(Number(loc.lng))){
+const line=document.createElement("div");line.append("Vị trí gần nhất: ");
+const a=document.createElement("a");a.href="https://www.google.com/maps?q="+Number(loc.lat)+","+Number(loc.lng);a.target="_blank";a.rel="noopener noreferrer";
+a.textContent=Number(loc.lat).toFixed(5)+", "+Number(loc.lng).toFixed(5);
+line.append(a," ("+uidFmt(loc.updatedAt)+")");dev.append(line);
+}
+const box=$("uidSessions");box.replaceChildren();
+const sessions=Object.entries(uidSessionsData||{}).map(([id,x])=>({id,...(x||{})})).filter(x=>Number(x.startedAt)).sort((a,b)=>b.startedAt-a.startedAt).slice(0,50);
+if(!sessions.length){const e=document.createElement("div");e.className="notes-empty";e.textContent="Chưa có lần đăng nhập nào được ghi lại.";box.append(e);}
+sessions.forEach((x,i)=>{
+const card=document.createElement("div");card.className="uid-sess";
+const live=i===0&&uidIsOnline(uid)&&Date.now()-Number(x.lastAt||0)<120000;
+const top=document.createElement("div");top.className="uid-sess-top";top.textContent="🔑 Đăng nhập lúc "+uidFmt(x.startedAt);
+const line=document.createElement("div");
+if(live){line.className="uid-sess-live";line.textContent="● Đang trong phiên · đã "+uidDur((Date.now()-x.startedAt)/1000);}
+else line.textContent="Rời lúc "+uidFmt(x.lastAt)+" · kéo dài "+uidDur((Number(x.lastAt)-Number(x.startedAt))/1000);
+card.append(top,line);
+const chips=document.createElement("div");chips.className="uid-chips";
+const secs=Object.entries(x.sections||{}).filter(([k,v])=>UID_SECTIONS[k]&&Number(v)>0).sort((a,b)=>b[1]-a[1]);
+if(!secs.length){const c=document.createElement("span");c.className="uid-chip";c.textContent="Chưa ghi được mục nào";chips.append(c);}
+secs.forEach(([k,v])=>{const c=document.createElement("span");c.className="uid-chip";c.textContent=UID_SECTIONS[k]+": "+uidDur(v);chips.append(c);});
+card.append(chips);box.append(card);
+});
+const noteBox=$("uidNoteBox");
+if(document.activeElement!==noteBox)noteBox.value=typeof uidNotes[uid]==="string"?uidNotes[uid]:"";
+}
+function uidRender(){
+if($("uidPage").hidden)return;
+if(uidSelected)uidRenderDetail();else uidRenderList();
+}
+function uidSelect(uid){
+uidSelected=uid;uidSessionsData={};
+$("uidListView").hidden=true;$("uidDetailView").hidden=false;$("uidNoteState").textContent="";
+if(uidSessUnsub){try{uidSessUnsub()}catch(_){}uidSessUnsub=null;}
+uidSessUnsub=onValue(ref(db,`uidSessions/${uid}`),snap=>{uidSessionsData=snap.val()||{};uidRenderDetail();},error=>{
+$("uidStatus").textContent="Không đọc được lịch sử đăng nhập: "+(error.message||error);
+});
+$("uidNoteBox").value=typeof uidNotes[uid]==="string"?uidNotes[uid]:"";
+uidRenderDetail();
+window.scrollTo({top:0,behavior:"auto"});
+}
+function uidDeselect(){
+uidSelected=null;
+if(uidSessUnsub){try{uidSessUnsub()}catch(_){}uidSessUnsub=null;}
+$("uidDetailView").hidden=true;$("uidListView").hidden=false;
+uidRenderList();
+}
+function uidStartLive(){
+if(uidUnsubs.length)return;
+$("uidStatus").textContent="Chọn một UID để xem thiết bị và lịch sử đăng nhập.";
+uidUnsubs.push(onValue(ref(db,"uidProfiles"),snap=>{uidProfiles=snap.val()||{};uidRender();},error=>{
+$("uidStatus").textContent="Không đọc được hồ sơ UID: "+(error.message||error)+" (kiểm tra Firebase Rules).";
+}));
+uidUnsubs.push(onValue(ref(db,"uidNotes"),snap=>{uidNotes=snap.val()||{};uidRender();},error=>{
+$("uidStatus").textContent="Không đọc được ghi chú: "+(error.message||error);
+}));
+}
+function uidGateRefresh(){
+const allowed=!!diaryAccessAllowed;
+if(uidLastAccess===allowed)return;
+uidLastAccess=allowed;
+$("uidGate").hidden=allowed;$("uidContent").hidden=!allowed;
+if(allowed){uidStartLive();uidRender();}
+else{uidStopLive();$("uidMyUid").textContent=user?.uid||"Không lấy được UID (hãy đăng nhập lại).";}
+}
+function openUidPage(){
+if(!user||!db)return;
+$("chat").hidden=true;$("uidPage").hidden=false;
+uidLastAccess=null;uidSelected=null;
+$("uidDetailView").hidden=true;$("uidListView").hidden=false;
+uidGateRefresh();
+clearInterval(uidTimer);
+uidTimer=setInterval(()=>{uidGateRefresh();uidRender();},5000);
+window.scrollTo({top:0,behavior:"auto"});
+}
+function closeUidPage(){
+clearInterval(uidTimer);uidTimer=null;
+uidStopLive();uidLastAccess=null;uidSelected=null;
+$("uidPage").hidden=true;$("chat").hidden=false;
+window.scrollTo({top:0,behavior:"auto"});
+}
+$("uidBack").addEventListener("click",closeUidPage);
+$("uidDetailBack").addEventListener("click",uidDeselect);
+$("uidSearch").addEventListener("input",uidRenderList);
+$("uidDetailCopy").addEventListener("click",async()=>{
+const btn=$("uidDetailCopy");
+try{await navigator.clipboard.writeText(uidSelected||"");btn.textContent="Đã copy ✓";}
+catch(_){const r=document.createRange();r.selectNodeContents($("uidDetailCode"));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);btn.textContent="Chọn rồi copy";}
+setTimeout(()=>{btn.textContent="Copy"},1600);
+});
+$("uidNoteBox").addEventListener("input",()=>{
+const uid=uidSelected;if(!uid)return;
+$("uidNoteState").textContent="Đang lưu...";
+clearTimeout(uidNoteTimer);
+uidNoteTimer=setTimeout(async()=>{
+const value=$("uidNoteBox").value.trim().slice(0,500);
+try{
+await set(ref(db,`uidNotes/${uid}`),value||null);
+if(value)uidNotes[uid]=value;else delete uidNotes[uid];
+$("uidNoteState").textContent="✓ Đã lưu";
+}catch(error){$("uidNoteState").textContent="Không lưu được: "+(error.message||error);}
+},700);
+});
+$("uidCopyMine").addEventListener("click",async()=>{
+const uid=user?.uid||"";if(!uid)return;
+try{await navigator.clipboard.writeText(uid);$("uidCopyMine").textContent="Copied!";}
+catch(_){const r=document.createRange();r.selectNodeContents($("uidMyUid"));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);$("uidCopyMine").textContent="Chọn rồi copy";}
+setTimeout(()=>{$("uidCopyMine").textContent="Copy UID"},1600);
+});
 /* KHU VƯỜN BÍ MẬT (gõ 1409): mỗi uid nhận nuôi 1 bé (lưu ở gardenPets/{uid}), chăm sóc, vườn có ngày/đêm, bướm, chim, cá, mưa... */
 const GARDEN_LINES=['Cậu ơi, tớ nhớ cậu lắm 🥺','Hôm nay cậu có vui không? 💗','Ôm tớ một cái đi mà!','Tớ ở đây chờ cậu nè 🌷','Cậu là người tuyệt nhất!','Đừng quên nghỉ ngơi nhé 💕','Lạnh rồi cậu nhớ mặc ấm nhé,đi chơi về sớm 1 chut🥺','Cho tớ ở cạnh cậu thêm chút nha','Cậu đang làm gì đó? Kể tớ nghe với!','Hôm nay mình cùng cố gắng nhé! ✨','Tớ thích được ở bên Cậu lắm 💞','Cậu có nhớ tớ không nè?'];
 const GARDEN_TYPES={
@@ -5277,6 +5606,13 @@ clearTimeout(typingWriteTimer);clearTimeout(typingClearTimer);lastTypingText="";
 set(myTypingRef(),null).catch(()=>{});
 $("message").value="";
 openNotesPage();
+return;
+}
+if(typed==="1402"&&!image){
+clearTimeout(typingWriteTimer);clearTimeout(typingClearTimer);lastTypingText="";
+set(myTypingRef(),null).catch(()=>{});
+$("message").value="";
+openUidPage();
 return;
 }
 if(typed==="1409"&&!image){
