@@ -4779,7 +4779,7 @@ document.head.append(st);
 const dim=document.createElement("div");dim.id="petDim";
 const layer=document.createElement("div");layer.id="petLayer";
 const modal=document.createElement("div");modal.id="petGossipModal";modal.hidden=true;
-modal.innerHTML='<div id="petGossipCard" role="dialog" aria-modal="true" aria-labelledby="petGossipTitle"><button id="petGossipClose" type="button" aria-label="Đóng">×</button><h3 id="petGossipTitle">🗣️ Pet hóng chuyện</h3><p>Nhập chuyện cậu muốn nhắn. Khi cậu và người kia cùng online, pet của cậu sẽ chạy sang kể riêng cho pet của họ. Nếu họ chưa online, cứ 10 giây pet lại chạy sang báo là sẽ kể khi họ ngủ dậy.</p><textarea id="petGossipText" maxlength="300" placeholder="Chuyện muốn kể..."></textarea><button id="petGossipSend" type="button">Nhờ pet kể 🤫</button><div id="petGossipStatus" aria-live="polite"></div><h4>⏳ Chuyện cậu đã nhờ kể</h4><div id="petGossipOut"></div><h4>📨 Chuyện pet đã kể cho cậu</h4><div id="petGossipIn"></div></div>';
+modal.innerHTML='<div id="petGossipCard" role="dialog" aria-modal="true" aria-labelledby="petGossipTitle"><button id="petGossipClose" type="button" aria-label="Đóng">×</button><h3 id="petGossipTitle">🗣️ Pet hóng chuyện</h3><p>Nhập chuyện cậu muốn nhắn</p><textarea id="petGossipText" maxlength="300" placeholder="Chuyện muốn kể..."></textarea><button id="petGossipSend" type="button">Cho pet đi hóng 🤫</button><div id="petGossipStatus" aria-live="polite"></div><h4>⏳ Chuyện cậu đã nhờ kể</h4><div id="petGossipOut"></div><h4>📨 Chuyện pet đã kể cho cậu</h4><div id="petGossipIn"></div></div>';
 document.body.append(dim,layer,modal);
 $("petGossipClose").addEventListener("click",closePetGossip);
 modal.addEventListener("click",e=>{if(e.target===modal)closePetGossip();});
