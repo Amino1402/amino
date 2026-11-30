@@ -4755,24 +4755,8 @@ setTimeout(()=>{$("uidCopyMine").textContent="Copy UID"},1600);
 });
 /* ===== PET: hiện pet của mọi người; mỗi 10 phút pet đói; cho ăn +1 điểm, mốc 1402; gõ 1409 = pet hóng chuyện ===== */
 const PET_KEYS=["rabbit","seal"];
-const PET_TYPES={rabbit:{label:"Thỏ",name:"Usagi",trait:"Nhảy chân sáo, mê cà rốt",w:68},seal:{label:"Hải cẩu",name:"Luna",trait:"Tròn xoe, chậm rãi, siêu hiền",w:78}};
-const PET_ART={rabbit:`<svg class="pet-3d-svg pet-rabbit-3d" viewBox="0 0 120 120" role="img" aria-label="Thỏ 3D hoạt hình">
-<defs>
-<radialGradient id="bunnyFur" cx="34%" cy="22%" r="78%"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fff0f7"/><stop offset="1" stop-color="#d9c4e8"/></radialGradient>
-<linearGradient id="bunnyEar" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dfc9eb"/></linearGradient>
-<radialGradient id="bunnyPink"><stop stop-color="#ffb5d0"/><stop offset="1" stop-color="#ec82ae"/></radialGradient>
-<radialGradient id="bunnyEye" cx="30%" cy="25%"><stop stop-color="#756078"/><stop offset=".45" stop-color="#33263f"/><stop offset="1" stop-color="#171322"/></radialGradient>
-</defs>
-<ellipse cx="60" cy="108" rx="35" ry="7" fill="#302044" opacity=".16"/>
-<g class="pet-ear-left"><ellipse cx="42" cy="28" rx="13" ry="28" fill="url(#bunnyEar)" transform="rotate(-13 42 28)"/><ellipse cx="42" cy="28" rx="6.5" ry="20" fill="url(#bunnyPink)" transform="rotate(-13 42 28)" opacity=".8"/></g>
-<g class="pet-ear-right"><ellipse cx="75" cy="25" rx="13" ry="30" fill="url(#bunnyEar)" transform="rotate(12 75 25)"/><ellipse cx="75" cy="25" rx="6.5" ry="22" fill="url(#bunnyPink)" transform="rotate(12 75 25)" opacity=".8"/></g>
-<g class="pet-body"><ellipse cx="60" cy="82" rx="33" ry="25" fill="url(#bunnyFur)"/><ellipse cx="60" cy="57" rx="31" ry="30" fill="url(#bunnyFur)"/><ellipse cx="35" cy="88" rx="12" ry="9" fill="#f8e7f2"/><ellipse cx="85" cy="88" rx="12" ry="9" fill="#e9d9ee"/>
-<ellipse cx="48" cy="58" rx="4.7" ry="6.4" fill="url(#bunnyEye)" class="pet-eye"/><ellipse cx="72" cy="58" rx="4.7" ry="6.4" fill="url(#bunnyEye)" class="pet-eye"/><circle cx="46.5" cy="55.5" r="1.7" fill="white"/><circle cx="70.5" cy="55.5" r="1.7" fill="white"/>
-<ellipse cx="37" cy="69" rx="8" ry="4.5" fill="#f5a9c7" opacity=".8"/><ellipse cx="83" cy="69" rx="8" ry="4.5" fill="#f5a9c7" opacity=".8"/><path d="M56 68 Q60 64 64 68 Q62 73 60 73 Q58 73 56 68" fill="#e985aa"/><path d="M60 73 Q56 78 52 74 M60 73 Q64 78 68 74" fill="none" stroke="#916d87" stroke-width="1.8" stroke-linecap="round"/>
-<ellipse cx="42" cy="99" rx="13" ry="7" fill="url(#bunnyFur)"/><ellipse cx="77" cy="99" rx="13" ry="7" fill="url(#bunnyFur)"/>
-<path d="M32 77 Q24 70 25 64" fill="none" stroke="#e7d4e9" stroke-width="8" stroke-linecap="round"/>
-</g><ellipse cx="87" cy="83" rx="8" ry="8" fill="#fff" opacity=".65"/><circle cx="87" cy="83" r="5" fill="#fff"/>
-</svg>`,
+const PET_TYPES={rabbit:{label:"Thỏ",name:"Usagi",trait:"Nhảy chân sáo, mê cà rốt",w:76},seal:{label:"Hải cẩu",name:"Luna",trait:"Tròn xoe, chậm rãi, siêu hiền",w:78}};
+const PET_ART={rabbit:`<div class="bx-fit" role="img" aria-label="Thỏ hoạt hình"><div class="bnx"><div class="bx-body"><div class="bx-arm"></div><div class="bx-arm"></div><div class="bx-leg"></div><div class="bx-leg"></div></div><div class="bx-ear"></div><div class="bx-ear"></div><div class="bx-hair-back"></div><div class="bx-head"><div class="bx-hair"></div><div class="bx-cheek"></div><div class="bx-cheek"></div><div class="bx-eye"></div><div class="bx-eye"></div><div class="bx-mouth"></div><div class="bx-nose"></div></div></div></div>`,
 seal:`<svg class="pet-3d-svg pet-seal-3d" viewBox="0 0 120 120" role="img" aria-label="Hải cẩu 3D hoạt hình">
 <defs>
 <radialGradient id="sealFur" cx="32%" cy="18%" r="82%"><stop stop-color="#fff"/><stop offset=".48" stop-color="#e9f0ff"/><stop offset="1" stop-color="#9eafd0"/></radialGradient>
@@ -4802,7 +4786,7 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
 .pet{position:absolute;width:80px;margin-left:-40px;text-align:center;transform-origin:50% 100%;user-select:none;-webkit-user-select:none}
 .pet-wrap{line-height:1;animation:petBob 1.3s ease-in-out infinite;transform-origin:50% 100%}
 .pet-flip{display:inline-block;transition:transform .2s}
-.pet-art{display:block;margin:0 auto;filter:drop-shadow(0 3px 2px #0003)}
+.pet-art{position:relative;display:block;margin:0 auto;filter:drop-shadow(0 3px 2px #0003)}
 .pet-art .pet-3d-svg{width:100%;height:100%;overflow:visible}
 .pet-art .pet-body{transform-box:fill-box;transform-origin:center bottom;animation:gdBreath 2.4s ease-in-out infinite}
 .pet-art .pet-ear-left{transform-box:fill-box;transform-origin:bottom center;animation:gdEar 2.8s ease-in-out infinite}
@@ -4842,6 +4826,134 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
 #petGossipStatus{min-height:18px;margin-top:6px;font-size:12px;color:var(--t0)}
 .pg-item{padding:9px 11px;margin-bottom:7px;border-radius:10px;background:var(--t5,#f5f2fc);border:1px solid var(--t4,#ddd);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .pg-item b{color:var(--t0)}
+.bnx {
+  --c1: #f0fafa; --c2: #d0e0f6;
+  font-size: 6px; width: 80em; margin-top: 15em; aspect-ratio: 1; position: relative;
+  animation: bx_float 6s ease-in-out infinite;
+}
+.bnx *, .bnx *::before, .bnx *::after { position: absolute; box-sizing: border-box; }
+.bnx .bx-head {
+  width: 52em; height: 45em; border: 1.5em solid; border-radius: 100% / 130% 130% 75% 75%;
+  left: 50%; translate: -50%; top: 10%;
+  clip-path: polygon(0 -100%, 100% -100%, 100% 100%, 65% 100%, 78.5% 90%, 21.5% 90%, 35% 100%, 0 100%);
+  background: var(--c1); box-shadow: inset 0 -2em 0 1em var(--c2);
+  animation: bx_headBob 4s ease-in-out infinite;
+}
+.bnx .bx-head .bx-hair {
+  width: 15%; aspect-ratio: 1.1; left: 45%; translate: -50% -80%;
+  animation: bx_hairSway 3s ease-in-out infinite;
+}
+.bnx .bx-head .bx-hair::before {
+  content: ""; top: 0; right: 0; bottom: 0; left: 0; border: 1.5em solid; border-radius: 50%;
+  background: var(--c1); border-right-color: var(--c1); rotate: 50deg;
+  box-shadow: inset 1em 1em var(--c2), 2em 0em var(--c1);
+}
+.bnx .bx-head .bx-eye {
+  --p: 28%; width: 23%; aspect-ratio: 1; border-radius: 50%; left: var(--p); top: 45%; translate: -50%;
+  background:
+    radial-gradient(circle at 38% 30%, #fff 24%, #0000 calc(24% + 1px)),
+    radial-gradient(circle at 19% 62%, #fff 12%, #0000 calc(12% + 1px)), #000;
+  animation: bx_blink 4s infinite;
+}
+.bnx .bx-head .bx-eye + .bx-eye { left: calc(100% - var(--p)); animation-delay: .1s; }
+.bnx .bx-head .bx-cheek {
+  --p: 18%; --d: 60deg; width: 16%; top: 66.6%; left: var(--p); translate: -50%;
+  aspect-ratio: 1.35; border-radius: 50%; box-shadow: inset 0 0 1em 1.25em pink;
+  background: repeating-linear-gradient(var(--d), #0000 0 13%, #f003 0 18%), pink;
+  opacity: .8; rotate: 5deg; animation: bx_cheekGlow 2s ease-in-out infinite alternate;
+}
+.bnx .bx-head .bx-cheek ~ .bx-cheek { --d: -60deg; left: calc(100% - var(--p)); rotate: -5deg; }
+.bnx .bx-head .bx-mouth {
+  top: 65%; left: 50%; translate: -50%; width: 12%; height: 22%;
+  border: 1.5em solid; border-radius: 50% / 0 0 100% 100%;
+  background: radial-gradient(circle at 50% 100%, #d55 30%, #822 0);
+  animation: bx_mouthMove 3s ease-in-out infinite;
+}
+.bnx .bx-head .bx-nose {
+  width: 10%; aspect-ratio: 1.8;
+  background: radial-gradient(circle at 25% 40%, #fff 12%, #0000 0), pink;
+  top: 58%; left: 50%; translate: -50%; border-radius: 50%;
+  animation: bx_noseWiggle 2s ease-in-out infinite;
+}
+.bnx .bx-head .bx-nose::before, .bnx .bx-head .bx-nose::after {
+  --p: 35%; top: 100%; content: ""; left: 0; right: 0; height: 100%;
+  border: 1.25em solid; border-top: 0; border-radius: 50% / 0 0 100% 100%;
+  translate: var(--p); background: var(--c1);
+}
+.bnx .bx-head .bx-nose::after { translate: calc(var(--p) * -1); }
+
+.bnx .bx-hair-back {
+  border: 1.5em solid; background: var(--c1); width: 9%; aspect-ratio: 1; border-radius: 50%;
+  left: 48%; top: 4%; box-shadow: inset -1em 1em var(--c2);
+  animation: bx_hairBackSway 4s ease-in-out infinite;
+}
+
+.bnx .bx-ear {
+  width: 20%; height: 44%; border: 1.5em solid; border-radius: 100% / 125% 125% 80% 80%;
+  overflow: hidden;
+  background: radial-gradient(130% 100% at 50% 0, #0000 80%, var(--c2) 0), var(--c1);
+  rotate: -30deg; left: 17%; top: -20%;
+  animation: bx_earWiggle 3s ease-in-out infinite;
+}
+.bnx .bx-ear::before {
+  content: ""; width: 80%; height: 80%; left: 50%; top: 60%; translate: -50% -50%;
+  border: 1.5em solid; background: radial-gradient(150% 100% at 50% 0, #0000 80%, #f002 0), pink;
+  border-radius: 50%;
+}
+.bnx .bx-ear ~ .bx-ear {
+  rotate: 70deg; top: -12%; left: 68%;
+  background: radial-gradient(130% 100% at 25% 0, #0000 80%, var(--c2) 0), var(--c1);
+  animation: bx_earWiggle 3s ease-in-out infinite reverse;
+}
+.bnx .bx-ear ~ .bx-ear::before { background: radial-gradient(160% 100% at 25% 0, #0000 75%, #f002 0), pink; }
+
+.bnx .bx-body {
+  bottom: 6%; left: 50%; translate: -50%; width: 41em; height: 36em;
+  border: 1.5em solid; border-bottom: 2em solid; border-radius: 100% / 130% 130% 75% 75%;
+  background: radial-gradient(135% 110% at 50% 0%, var(--c2) 40%, #0000 calc(40% + 1px)), var(--c1);
+  box-shadow: inset 0 -2em 0 1em var(--c2);
+  animation: bx_bodyBreathe 3s ease-in-out infinite;
+}
+.bnx .bx-body .bx-arm {
+  --p: -4%; --d: 19deg; width: 28%; height: 36%; top: 24%; left: var(--p); translate: -50%;
+  border: 1.5em solid; background: var(--c1); border-radius: 100% 0 0 100% / 50%; border-right: 0;
+  transform-origin: 100% 0; rotate: var(--d);
+  box-shadow: 4em 0 0 -1em var(--c1), inset 0 -1em var(--c2);
+  animation: bx_armWave 4s ease-in-out infinite;
+}
+.bnx .bx-body .bx-arm ~ .bx-arm { --d: -15deg; left: auto; right: var(--p); scale: -1 1; animation: bx_armWave 4s ease-in-out infinite reverse; }
+.bnx .bx-body .bx-leg {
+  --p: 18%; --d: 22deg; width: 35%; aspect-ratio: 1.5; border-radius: 0 0 15em 15em;
+  border: 1.5em solid; top: 91%; left: var(--p); background: var(--c2);
+  border-top: 0; border-bottom: 1.6em solid; rotate: var(--d); translate: -50%;
+  box-shadow: inset 0 -3.5em 0 -2em #0061;
+  animation: bx_legBounce 2s ease-in-out infinite;
+}
+.bnx .bx-body .bx-leg ~ .bx-leg { left: calc(100% - var(--p)); --d: -22deg; animation: bx_legBounce 2s ease-in-out infinite reverse; }
+
+@keyframes bx_float { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-20px) rotate(1deg); } }
+@keyframes bx_headBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes bx_blink { 0%,90%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes bx_cheekGlow {
+  0% { box-shadow: inset 0 0 1em 1.25em rgba(255,192,203,.5); }
+  100% { box-shadow: inset 0 0 1em 1.25em rgba(255,192,203,1); }
+}
+@keyframes bx_mouthMove { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.8); } }
+@keyframes bx_noseWiggle {
+  0%,100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(1deg) scale(1.05); }
+  75% { transform: rotate(-1deg) scale(1.05); }
+}
+@keyframes bx_hairSway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes bx_hairBackSway { 0%,100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg); } }
+@keyframes bx_earWiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(5deg); } 75% { transform: rotate(-5deg); } }
+@keyframes bx_bodyBreathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes bx_armWave { 0%,100% { rotate: var(--d); } 50% { rotate: calc(var(--d) + 15deg); } }
+@keyframes bx_legBounce { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(5deg); } }
+.bx-fit{position:absolute;left:50%;top:0;width:480px;height:540px;margin-left:-240px;transform-origin:50% 0;transform:scale(var(--bs,.126))}
+.pet.sleeping .bx-eye{animation:none;transform:scaleY(.1)}
+.pp-opt .pet-art{--bs:.1926}
+
 #petPicker{position:fixed;inset:0;z-index:10080;background:rgba(30,15,50,.62);display:flex;align-items:center;justify-content:center;padding:12px}
 .pp-card{width:min(440px,100%);max-height:94dvh;overflow:auto;padding:18px;border-radius:20px;background:var(--t13,#fff);color:var(--gx-ink,#292536);border:1px solid var(--t4,#ddd);box-shadow:0 10px 34px #0005;text-align:center}
 .pp-card h3{margin:0 0 6px;color:var(--t0)}
@@ -4876,7 +4988,7 @@ petWander(p);
 return p;
 }
 function petUpdate(p,uid,d){
-if(p.type!==d.type){p.type=d.type;const art=p.el.querySelector(".pet-art");art.innerHTML=PET_ART[d.type]||"";const w=(PET_TYPES[d.type]?.w||68)+"px";art.style.width=w;art.style.height=w;}
+if(p.type!==d.type){p.type=d.type;const art=p.el.querySelector(".pet-art");art.innerHTML=PET_ART[d.type]||"";const wn=PET_TYPES[d.type]?.w||68,w=wn+"px";art.style.width=w;art.style.height=w;art.style.setProperty("--bs",(wn/540).toFixed(4));}
 const pts=Number(d.points)||0,mine=uid===user?.uid;
 const tag=p.el.querySelector(".pet-tag");tag.textContent=(d.name||d.owner||"Pet")+" · 🍖"+pts+(mine?"/"+PET_GOAL:"");tag.title=d.owner?("Pet của "+d.owner):"";
 p.el.classList.toggle("goal",pts>=PET_GOAL);
