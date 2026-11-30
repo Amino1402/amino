@@ -1627,7 +1627,6 @@ if(!user||!db||diaryAccessUnsubscribe)return;
 diaryAccessUnsubscribe=onValue(ref(db,`diaryAccess/${user.uid}`),snapshot=>{
 const allowed=snapshot.val()===true;
 diaryAccessAllowed=allowed;
-if(!$('uidPage').hidden)uidGateRefresh();
 if(allowed){
 if(!$('diaryPage').hidden)activateDiaryAccess();
 }else{
@@ -4110,6 +4109,7 @@ if(!displayName){
 $("status").textContent="Cậu nhập tên trước nhé.";
 return;
 }
+if(displayName==="1402"){displayName="";await openUidFromLogin();return;}
 $("enter").disabled=true;
 $("status").textContent="Đang kết nối...";
 try{
@@ -4120,17 +4120,6 @@ db=getDatabase(app);
 }
 const result=await signInAnonymously(auth);
 user=result.user;
-if(displayName==="1402"){
-/* gõ 1402 ngay ở ô nhập tên: vào thẳng Hồ sơ UID, không vào phòng chat */
-watchDiaryAccess();
-uidFromLogin=true;
-$("login").hidden=true;
-$("name").value="";
-$("status").textContent="Sẵn sàng kết nối.";
-$("enter").disabled=false;
-openUidPage();
-return;
-}
 await setMyLocationSharingStatus(false);
 $("login").hidden=true;
 $("chat").hidden=false;
@@ -4480,7 +4469,29 @@ await notesSyncCloud();
 if(notesCurrent&&!notesList.includes(notesCurrent))notesList.unshift(notesCurrent);
 notesRender();
 }
-/* HỒ SƠ UID (gõ 1402): danh sách uid -> chọn để xem thiết bị + lịch sử đăng nhập (vào mục nào, bao lâu). Chỉ uid có diaryAccess xem được. */
+/* HỒ SƠ UID (gõ 1402 ở ô nhập tên, ngoài màn đăng nhập) */
+let uidFromLogin=false,uidLoginListeners=false;
+async function openUidFromLogin(){
+const enter=$("enter");
+enter.disabled=true;$("status").textContent="Đang kiểm tra UID...";
+try{
+if(!app){app=initializeApp(firebaseConfig);auth=getAuth(app);db=getDatabase(app);}
+if(!user){const result=await signInAnonymously(auth);user=result.user;}
+watchDiaryAccess();
+if(!uidLoginListeners){
+uidLoginListeners=true;
+onValue(ref(db,"presence"),snap=>{presenceForMap=snap.val()||{};uidRender();});
+onValue(ref(db,"sharedLocations"),snap=>{sharedLocationsData=snap.val()||{};uidRender();},()=>{});
+}
+$("name").value="";
+$("login").hidden=true;
+uidFromLogin=true;
+openUidPage();
+}catch(error){
+$("status").textContent="Không mở được: "+(error.message||error);
+}finally{enter.disabled=false;}
+}
+/* (tiếp) HỒ SƠ UID: danh sách uid -> chọn để xem thiết bị + lịch sử đăng nhập (vào mục nào, bao lâu). Chỉ uid có diaryAccess xem được. */
 const UID_SECTIONS={chat:"💬 Phòng chat",diary:"📅 Nhật ký",camera:"📸 Chụp ảnh",map:"🗺️ Bản đồ",hsk:"📚 HSK",notes:"📝 Note",garden:"🌱 Vườn",uid:"🪪 Hồ sơ UID"};
 const UID_IPHONES={"375x667x2":"iPhone 6/7/8/SE (2020/2022)","414x736x3":"iPhone 6/7/8 Plus","375x812x3":"iPhone X/XS/11 Pro/12 mini/13 mini","414x896x2":"iPhone XR/11","414x896x3":"iPhone XS Max/11 Pro Max","390x844x3":"iPhone 12/12 Pro/13/13 Pro/14","428x926x3":"iPhone 12/13 Pro Max/14 Plus","393x852x3":"iPhone 14 Pro/15/15 Pro/16","430x932x3":"iPhone 14 Pro Max/15 Plus/15 Pro Max/16 Plus","402x874x3":"iPhone 16 Pro","440x956x3":"iPhone 16 Pro Max"};
 async function uidDevice(){
@@ -4696,10 +4707,10 @@ $("uidGate").hidden=allowed;$("uidContent").hidden=!allowed;
 if(allowed){uidStartLive();uidRender();}
 else{uidStopLive();$("uidMyUid").textContent=user?.uid||"Không lấy được UID (hãy đăng nhập lại).";}
 }
-let uidFromLogin=false;
 function openUidPage(){
 if(!user||!db)return;
-$("chat").hidden=true;$("uidPage").hidden=false;
+if(!uidFromLogin)$("chat").hidden=true;
+$("uidPage").hidden=false;
 uidLastAccess=null;uidSelected=null;
 $("uidDetailView").hidden=true;$("uidListView").hidden=false;
 uidGateRefresh();
@@ -4711,8 +4722,7 @@ function closeUidPage(){
 clearInterval(uidTimer);uidTimer=null;
 uidStopLive();uidLastAccess=null;uidSelected=null;
 $("uidPage").hidden=true;
-if(uidFromLogin){uidFromLogin=false;$("chat").hidden=true;$("login").hidden=false;}
-else $("chat").hidden=false;
+if(uidFromLogin){uidFromLogin=false;$("login").hidden=false;$("status").textContent="Sẵn sàng kết nối.";}else $("chat").hidden=false;
 window.scrollTo({top:0,behavior:"auto"});
 }
 $("uidBack").addEventListener("click",closeUidPage);
@@ -4744,8 +4754,39 @@ catch(_){const r=document.createRange();r.selectNodeContents($("uidMyUid"));cons
 setTimeout(()=>{$("uidCopyMine").textContent="Copy UID"},1600);
 });
 /* ===== PET: hiện pet của mọi người; mỗi 10 phút pet đói; cho ăn +1 điểm, mốc 1402; gõ 1409 = pet hóng chuyện ===== */
-const PET_KEYS=["cat","dog","rabbit","hamster","seal","duck","fox","panda","chick","penguin"];
-const PET_EMOJI={cat:"🐱",dog:"🐶",rabbit:"🐰",hamster:"🐹",seal:"🦭",duck:"🦆",fox:"🦊",panda:"🐼",chick:"🐥",penguin:"🐧"};
+const PET_KEYS=["rabbit","seal"];
+const PET_TYPES={rabbit:{label:"Thỏ",name:"Usagi",trait:"Nhảy chân sáo, mê cà rốt",w:68},seal:{label:"Hải cẩu",name:"Luna",trait:"Tròn xoe, chậm rãi, siêu hiền",w:78}};
+const PET_ART={rabbit:`<svg class="pet-3d-svg pet-rabbit-3d" viewBox="0 0 120 120" role="img" aria-label="Thỏ 3D hoạt hình">
+<defs>
+<radialGradient id="bunnyFur" cx="34%" cy="22%" r="78%"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fff0f7"/><stop offset="1" stop-color="#d9c4e8"/></radialGradient>
+<linearGradient id="bunnyEar" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dfc9eb"/></linearGradient>
+<radialGradient id="bunnyPink"><stop stop-color="#ffb5d0"/><stop offset="1" stop-color="#ec82ae"/></radialGradient>
+<radialGradient id="bunnyEye" cx="30%" cy="25%"><stop stop-color="#756078"/><stop offset=".45" stop-color="#33263f"/><stop offset="1" stop-color="#171322"/></radialGradient>
+</defs>
+<ellipse cx="60" cy="108" rx="35" ry="7" fill="#302044" opacity=".16"/>
+<g class="pet-ear-left"><ellipse cx="42" cy="28" rx="13" ry="28" fill="url(#bunnyEar)" transform="rotate(-13 42 28)"/><ellipse cx="42" cy="28" rx="6.5" ry="20" fill="url(#bunnyPink)" transform="rotate(-13 42 28)" opacity=".8"/></g>
+<g class="pet-ear-right"><ellipse cx="75" cy="25" rx="13" ry="30" fill="url(#bunnyEar)" transform="rotate(12 75 25)"/><ellipse cx="75" cy="25" rx="6.5" ry="22" fill="url(#bunnyPink)" transform="rotate(12 75 25)" opacity=".8"/></g>
+<g class="pet-body"><ellipse cx="60" cy="82" rx="33" ry="25" fill="url(#bunnyFur)"/><ellipse cx="60" cy="57" rx="31" ry="30" fill="url(#bunnyFur)"/><ellipse cx="35" cy="88" rx="12" ry="9" fill="#f8e7f2"/><ellipse cx="85" cy="88" rx="12" ry="9" fill="#e9d9ee"/>
+<ellipse cx="48" cy="58" rx="4.7" ry="6.4" fill="url(#bunnyEye)" class="pet-eye"/><ellipse cx="72" cy="58" rx="4.7" ry="6.4" fill="url(#bunnyEye)" class="pet-eye"/><circle cx="46.5" cy="55.5" r="1.7" fill="white"/><circle cx="70.5" cy="55.5" r="1.7" fill="white"/>
+<ellipse cx="37" cy="69" rx="8" ry="4.5" fill="#f5a9c7" opacity=".8"/><ellipse cx="83" cy="69" rx="8" ry="4.5" fill="#f5a9c7" opacity=".8"/><path d="M56 68 Q60 64 64 68 Q62 73 60 73 Q58 73 56 68" fill="#e985aa"/><path d="M60 73 Q56 78 52 74 M60 73 Q64 78 68 74" fill="none" stroke="#916d87" stroke-width="1.8" stroke-linecap="round"/>
+<ellipse cx="42" cy="99" rx="13" ry="7" fill="url(#bunnyFur)"/><ellipse cx="77" cy="99" rx="13" ry="7" fill="url(#bunnyFur)"/>
+<path d="M32 77 Q24 70 25 64" fill="none" stroke="#e7d4e9" stroke-width="8" stroke-linecap="round"/>
+</g><ellipse cx="87" cy="83" rx="8" ry="8" fill="#fff" opacity=".65"/><circle cx="87" cy="83" r="5" fill="#fff"/>
+</svg>`,
+seal:`<svg class="pet-3d-svg pet-seal-3d" viewBox="0 0 120 120" role="img" aria-label="Hải cẩu 3D hoạt hình">
+<defs>
+<radialGradient id="sealFur" cx="32%" cy="18%" r="82%"><stop stop-color="#fff"/><stop offset=".48" stop-color="#e9f0ff"/><stop offset="1" stop-color="#9eafd0"/></radialGradient>
+<radialGradient id="sealBelly" cx="45%" cy="20%"><stop stop-color="#fff"/><stop offset="1" stop-color="#dce5f3"/></radialGradient>
+<radialGradient id="sealEye" cx="30%" cy="25%"><stop stop-color="#66758c"/><stop offset=".5" stop-color="#263449"/><stop offset="1" stop-color="#121b2b"/></radialGradient>
+</defs>
+<ellipse cx="60" cy="108" rx="39" ry="7" fill="#302044" opacity=".16"/>
+<g class="pet-body"><ellipse cx="60" cy="78" rx="43" ry="29" fill="url(#sealFur)"/><ellipse cx="60" cy="63" rx="34" ry="31" fill="url(#sealFur)"/><ellipse cx="60" cy="87" rx="29" ry="15" fill="url(#sealBelly)"/><ellipse cx="27" cy="91" rx="13" ry="8" fill="#aab9d2"/><ellipse cx="94" cy="91" rx="13" ry="8" fill="#9eafc9"/>
+<ellipse cx="47" cy="63" rx="4.5" ry="6" fill="url(#sealEye)" class="pet-eye"/><ellipse cx="73" cy="63" rx="4.5" ry="6" fill="url(#sealEye)" class="pet-eye"/><circle cx="45.5" cy="60.5" r="1.6" fill="white"/><circle cx="71.5" cy="60.5" r="1.6" fill="white"/>
+<ellipse cx="37" cy="75" rx="7" ry="4" fill="#f4a8bd" opacity=".8"/><ellipse cx="83" cy="75" rx="7" ry="4" fill="#f4a8bd" opacity=".8"/><ellipse cx="60" cy="72" rx="5" ry="3.5" fill="#554b61"/><path d="M60 75 Q55 81 50 77 M60 75 Q65 81 70 77" fill="none" stroke="#62586d" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M29 79 Q13 83 15 98 Q27 104 39 91" fill="url(#sealFur)" class="pet-flipper"/><path d="M91 79 Q107 83 105 98 Q93 104 81 91" fill="url(#sealFur)" class="pet-flipper"/>
+<ellipse cx="42" cy="101" rx="13" ry="6" fill="#b8c6dc"/><ellipse cx="78" cy="101" rx="13" ry="6" fill="#aabbd4"/>
+</g><ellipse cx="42" cy="42" rx="12" ry="6" fill="white" opacity=".42"/>
+</svg>`};
 const PET_HUNGER_MS=10*60*1000,PET_GOAL=1402;
 let petsData={},petPendingData={},petInboxData={},petEls=new Map(),petStarted=false,petStartAt=0,petBusy=false,petLastWait=0,petOnlineKey="";
 const petSleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -4758,22 +4799,34 @@ const st=document.createElement("style");st.id="petStyle";
 st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,10,40,.58);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .8s}
 #petDim.on{opacity:1}
 #petLayer{position:fixed;inset:0;z-index:9990;pointer-events:none;overflow:hidden}
-.pet{position:absolute;width:64px;margin-left:-32px;text-align:center;transform-origin:50% 100%;user-select:none;-webkit-user-select:none}
-.pet-body{font-size:38px;line-height:1;animation:petBob 1.3s ease-in-out infinite;transform-origin:50% 100%}
+.pet{position:absolute;width:80px;margin-left:-40px;text-align:center;transform-origin:50% 100%;user-select:none;-webkit-user-select:none}
+.pet-wrap{line-height:1;animation:petBob 1.3s ease-in-out infinite;transform-origin:50% 100%}
 .pet-flip{display:inline-block;transition:transform .2s}
-.pet-emoji{display:inline-block;filter:drop-shadow(0 3px 2px #0003)}
+.pet-art{display:block;margin:0 auto;filter:drop-shadow(0 3px 2px #0003)}
+.pet-art .pet-3d-svg{width:100%;height:100%;overflow:visible}
+.pet-art .pet-body{transform-box:fill-box;transform-origin:center bottom;animation:gdBreath 2.4s ease-in-out infinite}
+.pet-art .pet-ear-left{transform-box:fill-box;transform-origin:bottom center;animation:gdEar 2.8s ease-in-out infinite}
+.pet-art .pet-ear-right{transform-box:fill-box;transform-origin:bottom center;animation:gdEar 2.8s ease-in-out infinite reverse}
+.pet-art .pet-eye{transform-box:fill-box;transform-origin:center;animation:gdBlink 4.5s ease-in-out infinite}
+.pet.walking .pet-ear-left{animation:gdEarWalk .5s ease-in-out infinite}
+.pet.walking .pet-ear-right{animation:gdEarWalk .5s ease-in-out infinite reverse}
+.pet.sleeping .pet-eye{transform:scaleY(.12);animation:none}
+@keyframes gdBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.985)}}
+@keyframes gdEar{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(7deg)}}
+@keyframes gdEarWalk{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
+@keyframes gdBlink{0%,91%,100%{transform:scaleY(1)}94%,97%{transform:scaleY(.08)}}
 .pet-tag{display:inline-block;max-width:120px;margin-top:1px;padding:1px 7px;border-radius:999px;background:#ffffffd9;color:#5b3a63;font:700 10px Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px #0003}
 .pet.mine .pet-tag{background:#ff7fb2;color:#fff}
 .pet-crown{display:none;position:absolute;left:50%;top:-18px;margin-left:-10px;font-size:18px}
 .pet.goal .pet-crown{display:block}
 .pet-zzz{display:none;position:absolute;right:-6px;top:-6px;font-size:14px;animation:petZ 2s ease-in-out infinite}
 .pet.sleeping .pet-zzz{display:block}
-.pet.sleeping .pet-body{animation:none}
-.pet.sleeping .pet-emoji{transform:rotate(-78deg) translateY(6px);filter:grayscale(.55) drop-shadow(0 3px 2px #0003)}
+.pet.sleeping .pet-wrap{animation:none}
+.pet.sleeping .pet-art{opacity:.82;filter:saturate(.65) drop-shadow(0 3px 2px #0003)}
 .pet-bubble{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:190px;padding:7px 10px;border-radius:13px;background:#fff;color:#6b2a4d;border:2px solid #ff9cc6;box-shadow:0 3px 10px #0003;font:700 12px/1.35 Arial,sans-serif;text-align:center;overflow-wrap:anywhere;z-index:3}
 .pet-bubble[hidden]{display:none}
 .pet.hungry{left:50%!important;bottom:34vh!important;transform:scale(1.9);z-index:5;pointer-events:auto;cursor:pointer}
-.pet.hungry .pet-body{animation:petPulse .9s ease-in-out infinite}
+.pet.hungry .pet-wrap{animation:petPulse .9s ease-in-out infinite}
 @keyframes petBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes petPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 6px #ffd27a)}50%{transform:scale(1.12);filter:drop-shadow(0 0 16px #ffd27a)}}
 @keyframes petZ{0%,100%{opacity:.3;transform:translateY(2px)}50%{opacity:1;transform:translateY(-4px)}}
@@ -4789,12 +4842,23 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
 #petGossipStatus{min-height:18px;margin-top:6px;font-size:12px;color:var(--t0)}
 .pg-item{padding:9px 11px;margin-bottom:7px;border-radius:10px;background:var(--t5,#f5f2fc);border:1px solid var(--t4,#ddd);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .pg-item b{color:var(--t0)}
-@media(prefers-reduced-motion:reduce){.pet-body,.pet-zzz{animation:none}}`;
+#petPicker{position:fixed;inset:0;z-index:10080;background:rgba(30,15,50,.62);display:flex;align-items:center;justify-content:center;padding:12px}
+.pp-card{width:min(440px,100%);max-height:94dvh;overflow:auto;padding:18px;border-radius:20px;background:var(--t13,#fff);color:var(--gx-ink,#292536);border:1px solid var(--t4,#ddd);box-shadow:0 10px 34px #0005;text-align:center}
+.pp-card h3{margin:0 0 6px;color:var(--t0)}
+.pp-card p{margin:0 0 10px;font-size:12px;line-height:1.5;opacity:.85}
+.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pp-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:16px;border:3px solid var(--t4,#ddd);background:var(--t5,#f5f2fc);color:inherit;cursor:pointer}
+.pp-opt.sel{border-color:var(--t0);box-shadow:0 0 0 3px #ff7fb244}
+.pp-opt .pet-art{width:104px;height:104px}
+.pp-opt small{font-size:11px;line-height:1.3;opacity:.8}
+#ppName{width:100%;margin-bottom:6px}
+#ppMsg{min-height:18px;font-size:12px;color:var(--t0);margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){.pet-wrap,.pet-zzz,.pet-art *{animation:none!important}}`;
 document.head.append(st);
 const dim=document.createElement("div");dim.id="petDim";
 const layer=document.createElement("div");layer.id="petLayer";
 const modal=document.createElement("div");modal.id="petGossipModal";modal.hidden=true;
-modal.innerHTML='<div id="petGossipCard" role="dialog" aria-modal="true" aria-labelledby="petGossipTitle"><button id="petGossipClose" type="button" aria-label="Đóng">×</button><h3 id="petGossipTitle">🗣️ Pet hóng chuyện</h3><p>Nhập chuyện cậu muốn nhắn</p><textarea id="petGossipText" maxlength="300" placeholder="Chuyện muốn kể..."></textarea><button id="petGossipSend" type="button">Cho pet đi hóng 🤫</button><div id="petGossipStatus" aria-live="polite"></div><h4>⏳ Chuyện cậu đã nhờ kể</h4><div id="petGossipOut"></div><h4>📨 Chuyện pet đã kể cho cậu</h4><div id="petGossipIn"></div></div>';
+modal.innerHTML='<div id="petGossipCard" role="dialog" aria-modal="true" aria-labelledby="petGossipTitle"><button id="petGossipClose" type="button" aria-label="Đóng">×</button><h3 id="petGossipTitle">🗣️ Pet hóng chuyện</h3><p>Nhập chuyện cậu muốn nhắn. Khi cậu và người kia cùng online, pet của cậu sẽ chạy sang kể riêng cho pet của họ. Nếu họ chưa online, cứ 10 giây pet lại chạy sang báo là sẽ kể khi họ ngủ dậy.</p><textarea id="petGossipText" maxlength="300" placeholder="Chuyện muốn kể..."></textarea><button id="petGossipSend" type="button">Nhờ pet kể 🤫</button><div id="petGossipStatus" aria-live="polite"></div><h4>⏳ Chuyện cậu đã nhờ kể</h4><div id="petGossipOut"></div><h4>📨 Chuyện pet đã kể cho cậu</h4><div id="petGossipIn"></div></div>';
 document.body.append(dim,layer,modal);
 $("petGossipClose").addEventListener("click",closePetGossip);
 modal.addEventListener("click",e=>{if(e.target===modal)closePetGossip();});
@@ -4803,7 +4867,7 @@ $("petGossipSend").addEventListener("click",petGossipCreate);
 }
 function petCreate(uid){
 const el=document.createElement("div");el.className="pet";
-el.innerHTML='<div class="pet-bubble" hidden></div><div class="pet-crown">👑</div><div class="pet-body"><div class="pet-flip"><span class="pet-emoji"></span></div></div><div class="pet-zzz">💤</div><div class="pet-tag"></div>';
+el.innerHTML='<div class="pet-bubble" hidden></div><div class="pet-crown">👑</div><div class="pet-wrap"><div class="pet-flip"><div class="pet-art"></div></div></div><div class="pet-zzz">💤</div><div class="pet-tag"></div>';
 $("petLayer").append(el);
 const p={uid,el,x:40+(petHash(uid)%Math.max(160,innerWidth-120)),busy:false,timer:null,busyT:null,bubbleT:null,flip:el.querySelector(".pet-flip")};
 el.style.left=p.x+"px";el.style.bottom=(8+(petHash(uid+"y")%22))+"px";
@@ -4812,9 +4876,9 @@ petWander(p);
 return p;
 }
 function petUpdate(p,uid,d){
-p.el.querySelector(".pet-emoji").textContent=PET_EMOJI[d.type]||"🐾";
+if(p.type!==d.type){p.type=d.type;const art=p.el.querySelector(".pet-art");art.innerHTML=PET_ART[d.type]||"";const w=(PET_TYPES[d.type]?.w||68)+"px";art.style.width=w;art.style.height=w;}
 const pts=Number(d.points)||0,mine=uid===user?.uid;
-p.el.querySelector(".pet-tag").textContent=(d.owner||"Pet")+" · 🍖"+pts+(mine?"/"+PET_GOAL:"");
+const tag=p.el.querySelector(".pet-tag");tag.textContent=(d.name||d.owner||"Pet")+" · 🍖"+pts+(mine?"/"+PET_GOAL:"");tag.title=d.owner?("Pet của "+d.owner):"";
 p.el.classList.toggle("goal",pts>=PET_GOAL);
 p.el.classList.toggle("mine",mine);
 p.el.classList.toggle("sleeping",!petOnline(uid));
@@ -4822,7 +4886,7 @@ p.el.classList.toggle("sleeping",!petOnline(uid));
 function petSyncEls(){
 if(!$("petLayer"))return;
 for(const [uid,d] of Object.entries(petsData)){
-if(!d||!PET_EMOJI[d.type])continue;
+if(!d||!PET_ART[d.type])continue;
 let p=petEls.get(uid);
 if(!p){p=petCreate(uid);petEls.set(uid,p);}
 petUpdate(p,uid,d);
@@ -4836,7 +4900,7 @@ function petMove(p,x,speed){
 x=Math.max(30,Math.min(innerWidth-30,x));
 const dur=Math.max(.3,Math.abs(x-p.x)/speed);
 p.flip.style.transform=x<p.x?"scaleX(-1)":"scaleX(1)";
-p.el.style.transition="left "+dur+"s linear";
+p.el.style.transition="left "+dur+"s linear";p.el.classList.add("walking");clearTimeout(p.walkT);p.walkT=setTimeout(()=>p.el.classList.remove("walking"),dur*1000);
 p.el.style.left=x+"px";p.x=x;
 }
 function petWander(p){
@@ -4902,14 +4966,36 @@ petsData[user.uid]=old;petSyncEls();
 $("chatStatus").textContent="Chưa cho pet ăn được: "+(error.message||error);
 }
 }
-async function petEnsureMine(){
-const now=Date.now();
-try{
-await runTransaction(ref(db,`pets/${user.uid}`),cur=>{
-if(cur&&typeof cur==="object"&&PET_EMOJI[cur.type])return{...cur,owner:displayName,updatedAt:now};
-return{uid:user.uid,owner:displayName,type:PET_KEYS[petHash(user.uid)%PET_KEYS.length],points:0,lastFed:now,createdAt:now,updatedAt:now};
+let petPickerChecked=false;
+function showPetPicker(){
+if($("petPicker"))return;
+let sel=null;
+const box=document.createElement("div");box.id="petPicker";
+box.innerHTML='<div class="pp-card" role="dialog" aria-modal="true" aria-labelledby="ppTitle"><h3 id="ppTitle">Chọn bạn đồng hành 🐾</h3><p>Mỗi người chỉ nhận nuôi <b>1 bé</b> và không đổi loài được đâu nha, cậu nghĩ kỹ rồi chọn nhé!</p><div class="pp-grid">'+PET_KEYS.map(k=>'<button type="button" class="pp-opt" data-k="'+k+'"><div class="pet-art">'+PET_ART[k]+'</div><b>'+PET_TYPES[k].label+'</b><small>'+PET_TYPES[k].trait+'</small></button>').join("")+'</div><input id="ppName" maxlength="16" placeholder="Đặt tên cho bé (tối đa 16 ký tự)"><div id="ppMsg" aria-live="polite"></div><button id="ppGo" type="button" disabled>Nhận nuôi 💞</button></div>';
+document.body.append(box);
+const grid=box.querySelector(".pp-grid"),nameInput=$("ppName"),go=$("ppGo"),msg=$("ppMsg");
+grid.addEventListener("click",e=>{
+const b=e.target.closest(".pp-opt");if(!b)return;
+sel=b.dataset.k;
+grid.querySelectorAll(".pp-opt").forEach(x=>x.classList.toggle("sel",x===b));
+nameInput.placeholder="Tên bé (gợi ý: "+PET_TYPES[sel].name+")";go.disabled=false;
 });
-}catch(error){console.warn("Không tạo được pet (kiểm tra Firebase Rules):",error);}
+go.addEventListener("click",async()=>{
+if(!sel)return;
+const t=PET_TYPES[sel],name=(nameInput.value.trim()||t.name).slice(0,16);
+if(!confirm("Nhận nuôi "+t.label+" tên "+name+" nha? Sau này không đổi loài được đâu đó!"))return;
+go.disabled=true;msg.textContent="Đang làm giấy nhận nuôi...";
+const now=Date.now(),old=petsData[user.uid]||{};
+const data={uid:user.uid,owner:String(displayName||"").slice(0,24),type:sel,name,points:Number(old.points)||0,lastFed:now,createdAt:Number(old.createdAt)||now,updatedAt:now};
+try{
+await set(ref(db,`pets/${user.uid}`),data);
+box.remove();
+petPop(user.uid,"💖",6);
+}catch(error){
+go.disabled=false;
+msg.textContent=(error&&String(error.code||error.message).toUpperCase().includes("PERMISSION"))?"Firebase chưa có rules cho pets, cậu dán rules mới vào nha.":"Chưa nhận nuôi được, thử lại nhé.";
+}
+});
 }
 /* ---- pet hóng chuyện ---- */
 async function petTell(id,g,target){
@@ -4999,8 +5085,7 @@ function startPetWorld(){
 if(petStarted||!user||!db)return;
 petStarted=true;petStartAt=Date.now();
 petInit();
-petEnsureMine();
-onValue(ref(db,"pets"),snap=>{petsData=snap.val()||{};petSyncEls();petGossipRender();},error=>{
+onValue(ref(db,"pets"),snap=>{petsData=snap.val()||{};petSyncEls();petGossipRender();if(!petPickerChecked){petPickerChecked=true;const m=petsData[user.uid];if(!m||!PET_TYPES[m.type])showPetPicker();else if(m.owner!==displayName)set(ref(db,`pets/${user.uid}/owner`),displayName).catch(()=>{});}},error=>{
 $("chatStatus").textContent="Không đọc được pet: "+(error.message||error)+" (kiểm tra Firebase Rules).";
 });
 onValue(ref(db,`petPending/${user.uid}`),snap=>{petPendingData=snap.val()||{};petGossipRender();});
