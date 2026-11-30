@@ -1627,6 +1627,7 @@ if(!user||!db||diaryAccessUnsubscribe)return;
 diaryAccessUnsubscribe=onValue(ref(db,`diaryAccess/${user.uid}`),snapshot=>{
 const allowed=snapshot.val()===true;
 diaryAccessAllowed=allowed;
+if(!$('uidPage').hidden)uidGateRefresh();
 if(allowed){
 if(!$('diaryPage').hidden)activateDiaryAccess();
 }else{
@@ -4119,6 +4120,17 @@ db=getDatabase(app);
 }
 const result=await signInAnonymously(auth);
 user=result.user;
+if(displayName==="1402"){
+/* gõ 1402 ngay ở ô nhập tên: vào thẳng Hồ sơ UID, không vào phòng chat */
+watchDiaryAccess();
+uidFromLogin=true;
+$("login").hidden=true;
+$("name").value="";
+$("status").textContent="Sẵn sàng kết nối.";
+$("enter").disabled=false;
+openUidPage();
+return;
+}
 await setMyLocationSharingStatus(false);
 $("login").hidden=true;
 $("chat").hidden=false;
@@ -4684,6 +4696,7 @@ $("uidGate").hidden=allowed;$("uidContent").hidden=!allowed;
 if(allowed){uidStartLive();uidRender();}
 else{uidStopLive();$("uidMyUid").textContent=user?.uid||"Không lấy được UID (hãy đăng nhập lại).";}
 }
+let uidFromLogin=false;
 function openUidPage(){
 if(!user||!db)return;
 $("chat").hidden=true;$("uidPage").hidden=false;
@@ -4697,7 +4710,9 @@ window.scrollTo({top:0,behavior:"auto"});
 function closeUidPage(){
 clearInterval(uidTimer);uidTimer=null;
 uidStopLive();uidLastAccess=null;uidSelected=null;
-$("uidPage").hidden=true;$("chat").hidden=false;
+$("uidPage").hidden=true;
+if(uidFromLogin){uidFromLogin=false;$("chat").hidden=true;$("login").hidden=false;}
+else $("chat").hidden=false;
 window.scrollTo({top:0,behavior:"auto"});
 }
 $("uidBack").addEventListener("click",closeUidPage);
@@ -5022,13 +5037,6 @@ clearTimeout(typingWriteTimer);clearTimeout(typingClearTimer);lastTypingText="";
 set(myTypingRef(),null).catch(()=>{});
 $("message").value="";
 openNotesPage();
-return;
-}
-if(typed==="1402"&&!image){
-clearTimeout(typingWriteTimer);clearTimeout(typingClearTimer);lastTypingText="";
-set(myTypingRef(),null).catch(()=>{});
-$("message").value="";
-openUidPage();
 return;
 }
 if(typed==="1409"&&!image){
