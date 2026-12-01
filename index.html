@@ -4892,8 +4892,8 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
   width: 20%; height: 44%; border: 1.5em solid; border-radius: 100% / 125% 125% 80% 80%;
   overflow: hidden;
   background: radial-gradient(130% 100% at 50% 0, #0000 80%, var(--c2) 0), var(--c1);
-  rotate: -30deg; left: 17%; top: -20%;
-  animation: bx_earWiggle 3s ease-in-out infinite;
+  rotate: -30deg; left: 17%; top: -20%; transform-origin: 50% 100%;
+  animation: bx_earWiggle 3.4s ease-in-out infinite;
 }
 .bnx .bx-ear::before {
   content: ""; width: 80%; height: 80%; left: 50%; top: 60%; translate: -50% -50%;
@@ -4903,7 +4903,7 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
 .bnx .bx-ear ~ .bx-ear {
   rotate: 70deg; top: -12%; left: 68%;
   background: radial-gradient(130% 100% at 25% 0, #0000 80%, var(--c2) 0), var(--c1);
-  animation: bx_earWiggle 3s ease-in-out infinite reverse;
+  animation: bx_earWiggle 3.4s ease-in-out -1.3s infinite;
 }
 .bnx .bx-ear ~ .bx-ear::before { background: radial-gradient(160% 100% at 25% 0, #0000 75%, #f002 0), pink; }
 
@@ -4926,7 +4926,7 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
   --p: 18%; --d: 22deg; width: 35%; aspect-ratio: 1.5; border-radius: 0 0 15em 15em;
   border: 1.5em solid; top: 91%; left: var(--p); background: var(--c2);
   border-top: 0; border-bottom: 1.6em solid; rotate: var(--d); translate: -50%;
-  box-shadow: inset 0 -3.5em 0 -2em #0061;
+  box-shadow: inset 0 -3.5em 0 -2em #0061; transform-origin: 50% 0;
   animation: bx_legBounce 2s ease-in-out infinite;
 }
 .bnx .bx-body .bx-leg ~ .bx-leg { left: calc(100% - var(--p)); --d: -22deg; animation: bx_legBounce 2s ease-in-out infinite reverse; }
@@ -4946,10 +4946,30 @@ st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,1
 }
 @keyframes bx_hairSway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes bx_hairBackSway { 0%,100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg); } }
-@keyframes bx_earWiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(5deg); } 75% { transform: rotate(-5deg); } }
+@keyframes bx_earWiggle { 0%,55%,100% { transform: rotate(0); } 25% { transform: rotate(5deg); } 40% { transform: rotate(-4deg); } 62% { transform: rotate(-16deg); } 68% { transform: rotate(5deg); } 74% { transform: rotate(-11deg); } 80% { transform: rotate(0); } }
 @keyframes bx_bodyBreathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } }
-@keyframes bx_armWave { 0%,100% { rotate: var(--d); } 50% { rotate: calc(var(--d) + 15deg); } }
-@keyframes bx_legBounce { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(5deg); } }
+@keyframes bx_armWave { 0%,100% { rotate: var(--d); } 50% { rotate: calc(var(--d) + 22deg); } }
+@keyframes bx_legBounce { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2.5em) rotate(7deg); } }
+/* ---- Thỏ: tai + tay chân theo trạng thái ---- */
+@keyframes bx_earFlapL { 0%,100% { transform: rotate(12deg); } 50% { transform: rotate(-16deg); } }
+@keyframes bx_earFlapR { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(16deg); } }
+@keyframes bx_armSwingL { 0%,100% { rotate: calc(var(--d) - 28deg); } 50% { rotate: calc(var(--d) + 32deg); } }
+@keyframes bx_armSwingR { 0%,100% { rotate: calc(var(--d) + 28deg); } 50% { rotate: calc(var(--d) - 32deg); } }
+@keyframes bx_legHopL { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8em) rotate(-24deg); } }
+@keyframes bx_legHopR { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8em) rotate(24deg); } }
+.pet.walking .bnx .bx-ear { animation: bx_earFlapL .5s ease-in-out infinite; }
+.pet.walking .bnx .bx-ear ~ .bx-ear { animation: bx_earFlapR .5s ease-in-out -.06s infinite; }
+.pet.walking .bnx .bx-body .bx-arm { animation: bx_armSwingL .5s ease-in-out infinite; }
+.pet.walking .bnx .bx-body .bx-arm ~ .bx-arm { animation: bx_armSwingR .5s ease-in-out -.25s infinite; }
+.pet.walking .bnx .bx-body .bx-leg { animation: bx_legHopL .5s ease-in-out infinite; }
+.pet.walking .bnx .bx-body .bx-leg ~ .bx-leg { animation: bx_legHopR .5s ease-in-out -.25s infinite; }
+.pet.hungry .bnx .bx-ear { animation: bx_earFlapL 1s ease-in-out infinite; }
+.pet.hungry .bnx .bx-ear ~ .bx-ear { animation: bx_earFlapR 1s ease-in-out infinite; }
+.pet.hungry .bnx .bx-body .bx-arm { animation: bx_armSwingL .7s ease-in-out infinite; }
+.pet.hungry .bnx .bx-body .bx-arm ~ .bx-arm { animation: bx_armSwingR .7s ease-in-out -.35s infinite; }
+.pet.sleeping .bnx .bx-ear { animation: none; transform: rotate(-17deg); }
+.pet.sleeping .bnx .bx-ear ~ .bx-ear { transform: rotate(17deg); }
+.pet.sleeping .bnx .bx-body .bx-arm, .pet.sleeping .bnx .bx-body .bx-leg { animation: none; }
 .bx-fit{position:absolute;left:50%;top:0;width:480px;height:540px;margin-left:-240px;transform-origin:50% 0;transform:scale(var(--bs,.126))}
 .pet.sleeping .bx-eye{animation:none;transform:scaleY(.1)}
 .pp-opt .pet-art{--bs:.1926}
