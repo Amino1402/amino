@@ -894,7 +894,7 @@ addAminoToast(`near:${key}:${startedAt}`,"❤️","Có người ở gần nhau",
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)renderAminoToasts()});
 /* TỰ XÓA THÔNG BÁO VÀO / RỜI PHÒNG SAU 1 GIỜ */
-const SYSTEM_MESSAGE_TTL = 1 * 60 * 60 * 1000;
+const SYSTEM_MESSAGE_TTL = 60 * 60 * 60 * 1000;
 let systemMessageCleanupTimer = null;
 async function cleanupExpiredSystemMessages(){
 if(!user || !db)return;
@@ -4115,7 +4115,7 @@ function showAminoHostNotice(){
   style.textContent="@keyframes aminoHostNoticeIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}";
   notice.appendChild(style);
   const heading=document.createElement("strong");
-  heading.textContent="Thông báo từ quản trị website";
+  heading.textContent="IMPORTANT!!!";
   heading.style.cssText="display:block;margin-bottom:5px;color:#b42362;font-size:14px";
   const message=document.createElement("div");
   message.textContent="If you are the administrator of this website, please visit the host. The scheduled host access interval has expired. The website will be shut down 48 hours after 00:00 on December 3, 2026, and all data will be permanently deleted from the Amino system.";
