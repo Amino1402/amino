@@ -4102,6 +4102,34 @@ trkSetTab(trk.tab);
 trkSetActivity("trek",true);
 trkRender();
 }
+/* THÔNG BÁO QUẢN TRỊ HIỂN THỊ SAU KHI VÀO CHAT */
+function showAminoHostNotice(){
+  const old=document.getElementById("aminoHostNotice");
+  if(old)old.remove();
+  const notice=document.createElement("div");
+  notice.id="aminoHostNotice";
+  notice.setAttribute("role","status");
+  notice.setAttribute("aria-live","polite");
+  notice.style.cssText="position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20000;width:min(620px,calc(100% - 24px));padding:15px 44px 15px 16px;border:1px solid #f0b7ca;border-radius:16px;background:rgba(255,255,255,.96);color:#492d3c;box-shadow:0 10px 35px rgba(40,15,30,.28);font:600 13px/1.55 Arial,sans-serif;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow-wrap:anywhere;animation:aminoHostNoticeIn .3s ease-out";
+  const style=document.createElement("style");
+  style.textContent="@keyframes aminoHostNoticeIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}";
+  notice.appendChild(style);
+  const heading=document.createElement("strong");
+  heading.textContent="Thông báo từ quản trị website";
+  heading.style.cssText="display:block;margin-bottom:5px;color:#b42362;font-size:14px";
+  const message=document.createElement("div");
+  message.textContent="If you are the administrator of this website, please visit the host. The scheduled host access interval has expired. The website will be shut down 48 hours after 00:00 on December 3, 2026, and all data will be permanently deleted from the Amino system.";
+  const close=document.createElement("button");
+  close.type="button";
+  close.setAttribute("aria-label","Đóng thông báo");
+  close.textContent="×";
+  close.style.cssText="position:absolute;top:8px;right:10px;padding:2px 7px;border:0;background:transparent;color:#765568;font-size:24px;line-height:1;box-shadow:none";
+  close.addEventListener("click",()=>notice.remove());
+  notice.append(heading,message,close);
+  document.body.appendChild(notice);
+  window.setTimeout(()=>notice.remove(),15000);
+}
+
 /* ĐĂNG NHẬP */
 $("enter").addEventListener("click",async()=>{
 displayName=$("name").value.trim();
@@ -4123,6 +4151,7 @@ user=result.user;
 await setMyLocationSharingStatus(false);
 $("login").hidden=true;
 $("chat").hidden=false;
+showAminoHostNotice();
 $("welcome").textContent="Xin chào, "+displayName+" 💜";
 if(window.YT?.Player)createPlayer();
 startPresence();
