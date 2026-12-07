@@ -439,6 +439,7 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
   <div id="diaryGate">
     <h3>🛡️ PRIVATE</h3>
     <p id="diaryAccessStatus" aria-live="polite">Đang kiểm tra quyền truy cập...</p>
+    <button id="diaryGeoRetry" type="button" hidden>📍 Thử lại</button>
     <div id="diaryDeniedDetails" hidden>
       <p class="diary-approval-message">Please send your private device UID in the chat box for approval.</p>
       <div class="diary-uid-row">
@@ -1067,6 +1068,47 @@ let activeDiaryDisconnect=null;
 let diaryViewsUnsubscribe=null;
 let diaryPageUnlocked=false;
 let diaryAccessAllowed=false;
+/* ===== CỔNG VỊ TRÍ CHO NHẬT KÝ (người dùng thường) ===== */
+const DIARY_GEO={lat:20.459,lng:106.020,tol:0.001,ttl:21600000};
+let diaryGeoUntil=0,diaryGeoBusy=false;
+function diaryGeoActive(){return Date.now()<diaryGeoUntil;}
+function diaryCanEnter(){return diaryAccessAllowed||diaryGeoActive();}
+function diaryGetFix(){
+return new Promise((ok,no)=>{
+if(!navigator.geolocation){no({code:0});return;}
+navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>no(e),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+});
+}
+async function verifyDiaryGeo(){
+const status=$("diaryAccessStatus"),retry=$("diaryGeoRetry");
+if(diaryGeoBusy||!user||!db)return false;
+diaryGeoBusy=true;retry.hidden=true;$("diaryDeniedDetails").hidden=true;
+status.textContent="📍 Đang xin quyền vị trí để vào Nhật ký...";
+try{
+const c=await diaryGetFix();
+const dLat=Math.abs(c.latitude-DIARY_GEO.lat),dLng=Math.abs(c.longitude-DIARY_GEO.lng);
+if(dLat>DIARY_GEO.tol||dLng>DIARY_GEO.tol){
+status.textContent="Vị trí hiện tại không nằm trong khu vực được phép vào Nhật ký.";
+retry.hidden=false;showDiaryGeoUid();return false;
+}
+await set(ref(db,`diaryGeo/${user.uid}`),{lat:c.latitude,lng:c.longitude,at:serverTimestamp()});
+diaryGeoUntil=Date.now()+DIARY_GEO.ttl-60000;
+return true;
+}catch(e){
+const m={0:"Thiết bị không hỗ trợ định vị.",1:"Bạn cần cấp quyền truy cập vị trí cho trang web này để vào Nhật ký (bật trong cài đặt trình duyệt rồi bấm Thử lại).",2:"Không xác định được vị trí, hãy bật GPS rồi thử lại.",3:"Lấy vị trí quá lâu, hãy thử lại."};
+status.textContent=m[e&&e.code]||("Không kiểm tra được vị trí: "+(e&&e.message||e));
+retry.hidden=false;showDiaryGeoUid();return false;
+}finally{diaryGeoBusy=false;}
+}
+function showDiaryGeoUid(){
+const box=$("diaryPrivateUid");if(box)box.textContent=user?.uid||"Không lấy được UID (hãy đăng nhập lại).";
+$("diaryDeniedDetails").hidden=!user?.uid;
+}
+async function enterDiaryByRole(){
+if(diaryAccessAllowed){$("diaryGate").hidden=true;$("diaryContent").hidden=false;await activateDiaryAccess();return;}
+$("diaryGate").hidden=false;$("diaryContent").hidden=true;
+if(await verifyDiaryGeo())await activateDiaryAccess();
+}
 let diaryAccessUnsubscribe=null;
 let diaryIndexUnsubscribe=null;
 let diaryViewsData={};
@@ -1592,7 +1634,7 @@ await startDiaryVisit(diarySelectedDate);
 $("diarySaveStatus").textContent="Nhật ký tự động lưu.";
 }
 async function activateDiaryAccess(){
-if(!user||!db||!diaryAccessAllowed)return;
+if(!user||!db||!diaryCanEnter())return;
 diaryPageUnlocked=true;
 $("diaryGate").hidden=true;
 $("diaryContent").hidden=false;
@@ -1629,7 +1671,7 @@ const allowed=snapshot.val()===true;
 diaryAccessAllowed=allowed;
 if(allowed){
 if(!$('diaryPage').hidden)activateDiaryAccess();
-}else{
+}else if(!diaryGeoActive()){
 diaryPageUnlocked=false;
 if(diaryIndexUnsubscribe){diaryIndexUnsubscribe();diaryIndexUnsubscribe=null;}
 publicDiaryData={};
@@ -2010,15 +2052,10 @@ $("diaryToggle").addEventListener("click",async()=>{
 $("chat").hidden=true;
 $("photoPage").hidden=true;
 $("diaryPage").hidden=false;
-$("diaryGate").hidden=diaryAccessAllowed;
-$("diaryContent").hidden=!diaryAccessAllowed;
-if(diaryAccessAllowed){
-await activateDiaryAccess();
-}else{
-showDiaryAccessDenied();
-}
+await enterDiaryByRole();
 window.scrollTo({top:0,behavior:"auto"});
 });
+$("diaryGeoRetry").addEventListener("click",()=>enterDiaryByRole());
 $("diaryCopyUid").addEventListener("click",async()=>{
 const uid=user?.uid||"";
 if(!uid)return;
