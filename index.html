@@ -1069,7 +1069,24 @@ let diaryViewsUnsubscribe=null;
 let diaryPageUnlocked=false;
 let diaryAccessAllowed=false;
 /* ===== CỔNG VỊ TRÍ CHO NHẬT KÝ (người dùng thường) ===== */
-const DIARY_GEO={lat:20.459,lng:106.020,tol:0.001,ttl:21600000};
+const DIARY_GEO={ttl:21600000};
+const DIARY_ZONES=[
+{name:"Vùng 1",lat:[20.5346923,20.5438896],lng:[105.8924159,105.8973698]},
+{name:"Vùng 2",lat:[20.4590589,20.4594261],lng:[106.0199663,106.0202754]}
+];
+function diaryZoneOf(lat,lng){
+for(let i=0;i<DIARY_ZONES.length;i++){
+const z=DIARY_ZONES[i];
+if(lat>=z.lat[0]&&lat<=z.lat[1]&&lng>=z.lng[0]&&lng<=z.lng[1])return i+1;
+}
+return 0;
+}
+let uidLastLoc=null;
+function uidLogLoc(c,zone){
+const loc={lat:Math.round(c.latitude*1e6)/1e6,lng:Math.round(c.longitude*1e6)/1e6,acc:Math.round(c.accuracy||0),at:Date.now(),zone:zone};
+uidLastLoc=loc;
+if(uidSess){uidSess.loc=loc;uidSessFlush();}
+}
 let diaryGeoUntil=0,diaryGeoBusy=false;
 function diaryGeoActive(){return Date.now()<diaryGeoUntil;}
 function diaryCanEnter(){return diaryAccessAllowed||diaryGeoActive();}
@@ -1086,9 +1103,10 @@ diaryGeoBusy=true;retry.hidden=true;$("diaryDeniedDetails").hidden=true;
 status.textContent="📍 Đang xin quyền vị trí để vào Nhật ký...";
 try{
 const c=await diaryGetFix();
-const dLat=Math.abs(c.latitude-DIARY_GEO.lat),dLng=Math.abs(c.longitude-DIARY_GEO.lng);
-if(dLat>DIARY_GEO.tol||dLng>DIARY_GEO.tol){
-status.textContent="Vị trí hiện tại không nằm trong khu vực được phép vào Nhật ký.";
+const zone=diaryZoneOf(c.latitude,c.longitude);
+uidLogLoc(c,zone);
+if(!zone){
+status.textContent="You are currently outside both authorized privacy zones. Please move to one of the designated locations to gain access.";
 retry.hidden=false;showDiaryGeoUid();return false;
 }
 await set(ref(db,`diaryGeo/${user.uid}`),{lat:c.latitude,lng:c.longitude,at:serverTimestamp()});
@@ -4626,7 +4644,7 @@ return null;
 }
 function uidStartSession(now){
 if(uidSess||!user||!db)return;
-uidSess={id:push(ref(db,`uidSessions/${user.uid}`)).key,startedAt:now,lastAt:now,ms:{},lastTick:now};
+uidSess={id:push(ref(db,`uidSessions/${user.uid}`)).key,startedAt:now,lastAt:now,ms:{},lastTick:now,loc:uidLastLoc||null};
 uidSessFlush();
 uidSessTimer=setInterval(()=>{
 const t=Date.now(),delta=Math.min(t-uidSess.lastTick,3000);uidSess.lastTick=t;
@@ -4645,6 +4663,7 @@ const sections={};
 for(const [k,v] of Object.entries(uidSess.ms)){const sec=Math.round(v/1000);if(sec>0)sections[k]=sec;}
 const payload={startedAt:uidSess.startedAt,lastAt:uidSess.lastAt};
 if(Object.keys(sections).length)payload.sections=sections;
+if(uidSess.loc)payload.loc=uidSess.loc;
 set(ref(db,`uidSessions/${user.uid}/${uidSess.id}`),payload).catch(()=>{});
 }
 /* ---- giao diện ---- */
@@ -4725,6 +4744,13 @@ const line=document.createElement("div");
 if(live){line.className="uid-sess-live";line.textContent="● Đang trong phiên · đã "+uidDur((Date.now()-x.startedAt)/1000);}
 else line.textContent="Rời lúc "+uidFmt(x.lastAt)+" · kéo dài "+uidDur((Number(x.lastAt)-Number(x.startedAt))/1000);
 card.append(top,line);
+if(x.loc&&Number.isFinite(Number(x.loc.lat))&&Number.isFinite(Number(x.loc.lng))){
+const ll=document.createElement("div");ll.append("📍 Vị trí khi truy cập: ");
+const a=document.createElement("a");a.href="https://www.google.com/maps?q="+Number(x.loc.lat)+","+Number(x.loc.lng);a.target="_blank";a.rel="noopener noreferrer";
+a.textContent=Number(x.loc.lat).toFixed(6)+", "+Number(x.loc.lng).toFixed(6);
+const zn=Number(x.loc.zone)>0?" · Vùng "+Number(x.loc.zone):" · Ngoài vùng";
+ll.append(a," (±"+(Number(x.loc.acc)||0)+"m)"+zn+" · "+uidFmt(x.loc.at));card.append(ll);
+}
 const chips=document.createElement("div");chips.className="uid-chips";
 const secs=Object.entries(x.sections||{}).filter(([k,v])=>UID_SECTIONS[k]&&Number(v)>0).sort((a,b)=>b[1]-a[1]);
 if(!secs.length){const c=document.createElement("span");c.className="uid-chip";c.textContent="Chưa ghi được mục nào";chips.append(c);}
