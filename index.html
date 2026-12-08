@@ -451,6 +451,8 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
 
   <div id="diaryContent" hidden>
     <h2 class="diary-page-title">🗓️ Nhật ký Amino</h2>
+    <p id="diaryLimitedNote" hidden></p>
+    <button id="diaryLimitedRetry" type="button" hidden>📍 Kiểm tra vị trí lại</button>
 
     <div class="diary-header">
       <button id="diaryPrev" type="button" aria-label="Tháng trước">‹</button>
@@ -1087,7 +1089,7 @@ const loc={lat:Math.round(c.latitude*1e6)/1e6,lng:Math.round(c.longitude*1e6)/1e
 uidLastLoc=loc;
 if(uidSess){uidSess.loc=loc;uidSessFlush();}
 }
-let diaryGeoUntil=0,diaryGeoBusy=false;
+let diaryGeoUntil=0,diaryGeoBusy=false,diaryLimited=false,diaryIndexMode="",diaryGeoNote="";
 function diaryGeoActive(){return Date.now()<diaryGeoUntil;}
 function diaryCanEnter(){return diaryAccessAllowed||diaryGeoActive();}
 function diaryGetFix(){
@@ -1106,16 +1108,16 @@ const c=await diaryGetFix();
 const zone=diaryZoneOf(c.latitude,c.longitude);
 uidLogLoc(c,zone);
 if(!zone){
-status.textContent="You are currently outside both authorized privacy zones. Please move to one of the designated locations to gain access.";
-retry.hidden=false;showDiaryGeoUid();return false;
+diaryGeoNote="You are currently outside both authorized privacy zones. Please move to one of the designated locations to gain access. Meanwhile, you can still write and view your own diary.";
+return false;
 }
 await set(ref(db,`diaryGeo/${user.uid}`),{lat:c.latitude,lng:c.longitude,at:serverTimestamp()});
 diaryGeoUntil=Date.now()+DIARY_GEO.ttl-60000;
 return true;
 }catch(e){
 const m={0:"Thiết bị không hỗ trợ định vị.",1:"Bạn cần cấp quyền truy cập vị trí cho trang web này để vào Nhật ký (bật trong cài đặt trình duyệt rồi bấm Thử lại).",2:"Không xác định được vị trí, hãy bật GPS rồi thử lại.",3:"Lấy vị trí quá lâu, hãy thử lại."};
-status.textContent=m[e&&e.code]||("Không kiểm tra được vị trí: "+(e&&e.message||e));
-retry.hidden=false;showDiaryGeoUid();return false;
+diaryGeoNote=(m[e&&e.code]||("Không kiểm tra được vị trí: "+(e&&e.message||e)))+" Bạn vẫn viết và xem được nhật ký của riêng mình.";
+return false;
 }finally{diaryGeoBusy=false;}
 }
 function showDiaryGeoUid(){
@@ -1125,7 +1127,8 @@ $("diaryDeniedDetails").hidden=!user?.uid;
 async function enterDiaryByRole(){
 if(diaryAccessAllowed){$("diaryGate").hidden=true;$("diaryContent").hidden=false;await activateDiaryAccess();return;}
 $("diaryGate").hidden=false;$("diaryContent").hidden=true;
-if(await verifyDiaryGeo())await activateDiaryAccess();
+await verifyDiaryGeo();
+await activateDiaryAccess();
 }
 let diaryAccessUnsubscribe=null;
 let diaryIndexUnsubscribe=null;
@@ -1652,15 +1655,23 @@ await startDiaryVisit(diarySelectedDate);
 $("diarySaveStatus").textContent="Nhật ký tự động lưu.";
 }
 async function activateDiaryAccess(){
-if(!user||!db||!diaryCanEnter())return;
-diaryPageUnlocked=true;
+if(!user||!db)return;
+const full=diaryCanEnter();
+diaryLimited=!full;
+diaryPageUnlocked=full;
 $("diaryGate").hidden=true;
 $("diaryContent").hidden=false;
 $("diaryAccessStatus").textContent="";
+$("diaryViews").hidden=!full;
+const note=$("diaryLimitedNote"),again=$("diaryLimitedRetry");
+note.textContent=full?"":diaryGeoNote;note.hidden=full||!diaryGeoNote;again.hidden=full;
+const mode=full?"all":"own";
+if(diaryIndexUnsubscribe&&diaryIndexMode!==mode){diaryIndexUnsubscribe();diaryIndexUnsubscribe=null;publicDiaryData={};diaryDataLoaded=false;}
 if(!diaryIndexUnsubscribe){
-diaryIndexUnsubscribe=onValue(ref(db,"diaryIndex"),snapshot=>{
-publicDiaryData=snapshot.val()||{};
-syncDiaryAminoToasts(publicDiaryData);
+diaryIndexMode=mode;
+diaryIndexUnsubscribe=onValue(ref(db,full?"diaryIndex":`diaryIndex/${user.uid}`),snapshot=>{
+publicDiaryData=full?(snapshot.val()||{}):(snapshot.exists()?{[user.uid]:snapshot.val()}:{});
+if(full)syncDiaryAminoToasts(publicDiaryData);
 diaryDataLoaded=true;
 refreshDiaryView();
 },error=>{
@@ -1671,8 +1682,13 @@ migrateOwnDiaryImages().catch(error=>console.warn("Không thể đồng bộ nh�
 diaryDraftImages=await loadDiaryImages(user.uid,diarySelectedDate);
 renderDiaryImagePreview();
 refreshDiaryView();
+if(full){
 watchDiaryViews(diarySelectedDate);
 if(!activeDiaryVisitRef)startDiaryVisit(diarySelectedDate);
+}else{
+if(diaryViewsUnsubscribe){diaryViewsUnsubscribe();diaryViewsUnsubscribe=null;}
+closeDiaryVisit();
+}
 }
 function showDiaryAccessDenied(){
 const status=$("diaryAccessStatus");
@@ -1689,7 +1705,7 @@ const allowed=snapshot.val()===true;
 diaryAccessAllowed=allowed;
 if(allowed){
 if(!$('diaryPage').hidden)activateDiaryAccess();
-}else if(!diaryGeoActive()){
+}else if(!diaryGeoActive()&&!diaryLimited){
 diaryPageUnlocked=false;
 if(diaryIndexUnsubscribe){diaryIndexUnsubscribe();diaryIndexUnsubscribe=null;}
 publicDiaryData={};
@@ -2074,6 +2090,7 @@ await enterDiaryByRole();
 window.scrollTo({top:0,behavior:"auto"});
 });
 $("diaryGeoRetry").addEventListener("click",()=>enterDiaryByRole());
+$("diaryLimitedRetry").addEventListener("click",()=>enterDiaryByRole());
 $("diaryCopyUid").addEventListener("click",async()=>{
 const uid=user?.uid||"";
 if(!uid)return;
