@@ -2729,7 +2729,8 @@ status.textContent=online?(sharing?"● Đang trực tuyến · đang chia sẻ 
 status.style.color=online?"#16a34a":"#777";
 const relation=document.createElement("div");relation.textContent=heartUids.has(uid)?"❤️ Có thành viên đang online cách bạn không quá 100 m":"";
 const updated=document.createElement("div");updated.textContent="Lần cuối cập nhật GPS: "+(location.updatedAt?new Date(Number(location.updatedAt)).toLocaleString("vi-VN"):"không rõ");
-popup.append(name,status,relation,updated);marker.bindPopup(popup);mapMarkers[uid]=marker;
+const svLink=document.createElement("a");svLink.href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+lat+","+lng;svLink.target="_blank";svLink.rel="noopener noreferrer";svLink.textContent="👁️ Xem vị trí này (ảnh 360°)";svLink.style.cssText="display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:#1769aa;color:#fff;text-align:center;font-size:13px;font-weight:700;text-decoration:none";
+popup.append(name,status,relation,updated,svLink);marker.bindPopup(popup);mapMarkers[uid]=marker;
 }
 for(const [uid,marker] of Object.entries(mapMarkers)){
 if(!keep.has(uid)){aminoMap.removeLayer(marker);delete mapMarkers[uid];}
