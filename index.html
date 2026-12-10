@@ -5299,7 +5299,7 @@ const sender=document.createElement("span");sender.className="sender";sender.tex
 const time=document.createElement("small");time.className="message-time";time.textContent=formatTime(data.createdAt);
 const header=document.createElement("div");header.className="message-header";header.append(sender,time);
 const body=document.createElement("div");body.className="message-body";
-body.textContent="🚨 Tin nhắn này đã bị Luna đánh cắp! Ai đổi 1 🐟 ở nhà băng của Luna thì cả phòng sẽ thấy lại.";
+body.textContent="🚨 Tin nhắn này đã bị Luna đánh cắp!";
 const btn=document.createElement("button");btn.type="button";btn.className="luna-open";btn.textContent="🧊 Vào nhà Luna";
 btn.addEventListener("click",openLunaHouse);
 box.append(header,body,btn);
