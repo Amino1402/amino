@@ -4246,7 +4246,9 @@ if(scrollQueued)return;scrollQueued=true;
 requestAnimationFrame(()=>{scrollQueued=false;messages.scrollTop=messages.scrollHeight});
 };
 const nearBottom=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;
-const buildMessage=data=>{
+const buildMessage=(data,key)=>{
+if(key)chatDataMap.set(key,data);
+if(key&&data.name!=="Thông báo hệ thống"&&lunaIsStolen(key))return lunaStolenBox(key,data);
 const box=document.createElement("div");
 if(data.name==="Thông báo hệ thống"){
 box.className="system-message";
@@ -4284,6 +4286,7 @@ body.after(img);
 }
 return box;
 };
+window.lunaChatHook={nodes:chatNodes,build:buildMessage};
 const chatError=error=>{
 $("chatStatus").textContent="Không đọc được tin nhắn: "+error.message;
 };
@@ -4301,7 +4304,7 @@ try{
 const first=await get(query(chatRef,orderByChild("createdAt"),limitToLast(CHAT_PAGE)));
 first.forEach(c=>{
 const d=c.val()||{};trackTs(d.createdAt);
-const box=buildMessage(d);messages.append(box);chatNodes.set(c.key,box);
+const box=buildMessage(d,c.key);messages.append(box);chatNodes.set(c.key,box);
 });
 hasMore=first.size>=CHAT_PAGE;
 olderBtn.hidden=!hasMore;
@@ -4314,13 +4317,13 @@ onChildAdded(liveQuery,item=>{
 if(chatNodes.has(item.key))return;
 const d=item.val()||{};trackTs(d.createdAt);
 const stick=nearBottom();
-const box=buildMessage(d);
+const box=buildMessage(d,item.key);
 messages.append(box);chatNodes.set(item.key,box);
 if(stick)queueScroll();
 },chatError);
 onChildRemoved(liveQuery,item=>{
 chatNodes.get(item.key)?.remove();
-chatNodes.delete(item.key);
+chatNodes.delete(item.key);chatDataMap.delete(item.key);
 },chatError);
 /* 3) Kéo lên / bấm mũi tên để tải thêm 15 tin cũ hơn */
 const loadOlder=async()=>{
@@ -4335,7 +4338,7 @@ const prevH=messages.scrollHeight,prevTop=messages.scrollTop;
 const frag=document.createDocumentFragment();
 items.forEach(c=>{
 const d=c.val()||{};trackTs(d.createdAt);
-const box=buildMessage(d);frag.append(box);chatNodes.set(c.key,box);
+const box=buildMessage(d,c.key);frag.append(box);chatNodes.set(c.key,box);
 });
 olderBtn.after(frag);
 messages.scrollTop=prevTop+(messages.scrollHeight-prevH);
@@ -4863,7 +4866,7 @@ try{await navigator.clipboard.writeText(uid);$("uidCopyMine").textContent="Copie
 catch(_){const r=document.createRange();r.selectNodeContents($("uidMyUid"));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);$("uidCopyMine").textContent="Chọn rồi copy";}
 setTimeout(()=>{$("uidCopyMine").textContent="Copy UID"},1600);
 });
-/* ===== PET: hiện pet của mọi người; mỗi 10 phút pet đói; cho ăn +1 điểm, mốc 1402; gõ 1409 = pet hóng chuyện ===== */
+/* ===== PET: hiện pet của mọi người; gõ 1409 = pet hóng chuyện; Luna có nhà băng riêng (xem phần NHÀ BĂNG CỦA LUNA) ===== */
 const PET_KEYS=["rabbit","seal"];
 const PET_TYPES={rabbit:{label:"Thỏ",name:"Usagi",trait:"Nhảy chân sáo, mê cà rốt",w:76},seal:{label:"Hải cẩu",name:"Luna",trait:"Tròn xoe, chậm rãi, siêu hiền",w:78}};
 const PET_ART={rabbit:`<div class="bx-fit" role="img" aria-label="Thỏ hoạt hình"><div class="bnx"><div class="bx-body"><div class="bx-arm"></div><div class="bx-arm"></div><div class="bx-leg"></div><div class="bx-leg"></div></div><div class="bx-ear"></div><div class="bx-ear"></div><div class="bx-hair-back"></div><div class="bx-head"><div class="bx-hair"></div><div class="bx-cheek"></div><div class="bx-cheek"></div><div class="bx-eye"></div><div class="bx-eye"></div><div class="bx-mouth"></div><div class="bx-nose"></div></div></div></div>`,
@@ -4881,18 +4884,14 @@ seal:`<svg class="pet-3d-svg pet-seal-3d" viewBox="0 0 120 120" role="img" aria-
 <ellipse cx="42" cy="101" rx="13" ry="6" fill="#b8c6dc"/><ellipse cx="78" cy="101" rx="13" ry="6" fill="#aabbd4"/>
 </g><ellipse cx="42" cy="42" rx="12" ry="6" fill="white" opacity=".42"/>
 </svg>`};
-const PET_HUNGER_MS=10*60*1000,PET_GOAL=1402;
 let petsData={},petPendingData={},petInboxData={},petEls=new Map(),petStarted=false,petStartAt=0,petBusy=false,petLastWait=0,petOnlineKey="";
 const petSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function petHash(s){let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h;}
 function petOnline(uid){const p=presenceForMap?.[uid];return !!p&&Object.keys(p.connections||{}).length>0;}
-function petIsHungry(){const m=petsData[user?.uid];return !!m&&Date.now()-(Number(m.lastFed)||0)>=PET_HUNGER_MS;}
 function petInit(){
 if($("petLayer"))return;
 const st=document.createElement("style");st.id="petStyle";
-st.textContent=`#petDim{position:fixed;inset:0;z-index:9985;background:rgba(20,10,40,.58);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .8s}
-#petDim.on{opacity:1}
-body:has(#chat[hidden]) #petLayer,body:has(#chat[hidden]) #petDim{display:none!important}
+st.textContent=`body:has(#chat[hidden]) #petLayer{display:none!important}
 #petLayer{position:fixed;inset:0;z-index:9990;pointer-events:none;overflow:hidden}
 .pet{position:absolute;width:80px;margin-left:-40px;text-align:center;transform-origin:50% 100%;user-select:none;-webkit-user-select:none}
 .pet-wrap{line-height:1;animation:petBob 1.3s ease-in-out infinite;transform-origin:50% 100%}
@@ -4920,8 +4919,6 @@ body:has(#chat[hidden]) #petLayer,body:has(#chat[hidden]) #petDim{display:none!i
 .pet.sleeping .pet-art{opacity:.82;filter:saturate(.65) drop-shadow(0 3px 2px #0003)}
 .pet-bubble{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:190px;padding:7px 10px;border-radius:13px;background:#fff;color:#6b2a4d;border:2px solid #ff9cc6;box-shadow:0 3px 10px #0003;font:700 12px/1.35 Arial,sans-serif;text-align:center;overflow-wrap:anywhere;z-index:3}
 .pet-bubble[hidden]{display:none}
-.pet.hungry{left:50%!important;bottom:34vh!important;transform:scale(1.9);z-index:5;pointer-events:auto;cursor:pointer}
-.pet.hungry .pet-wrap{animation:petPulse .9s ease-in-out infinite}
 @keyframes petBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes petPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 6px #ffd27a)}50%{transform:scale(1.12);filter:drop-shadow(0 0 16px #ffd27a)}}
 @keyframes petZ{0%,100%{opacity:.3;transform:translateY(2px)}50%{opacity:1;transform:translateY(-4px)}}
@@ -5074,10 +5071,6 @@ body:has(#chat[hidden]) #petLayer,body:has(#chat[hidden]) #petDim{display:none!i
 .pet.walking .bnx .bx-body .bx-arm ~ .bx-arm { animation: bx_armSwingR .5s ease-in-out -.25s infinite; }
 .pet.walking .bnx .bx-body .bx-leg { animation: bx_legHopL .5s ease-in-out infinite; }
 .pet.walking .bnx .bx-body .bx-leg ~ .bx-leg { animation: bx_legHopR .5s ease-in-out -.25s infinite; }
-.pet.hungry .bnx .bx-ear { animation: bx_earFlapL 1s ease-in-out infinite; }
-.pet.hungry .bnx .bx-ear ~ .bx-ear { animation: bx_earFlapR 1s ease-in-out infinite; }
-.pet.hungry .bnx .bx-body .bx-arm { animation: bx_armSwingL .7s ease-in-out infinite; }
-.pet.hungry .bnx .bx-body .bx-arm ~ .bx-arm { animation: bx_armSwingR .7s ease-in-out -.35s infinite; }
 @keyframes bx_earSleepL { 0%,100% { transform: rotate(-18deg); } 50% { transform: rotate(-12deg); } }
 @keyframes bx_earSleepR { 0%,100% { transform: rotate(18deg); } 50% { transform: rotate(12deg); } }
 .pet.sleeping .bnx .bx-ear { animation: bx_earSleepL 5s ease-in-out infinite; }
@@ -5100,11 +5093,10 @@ body:has(#chat[hidden]) #petLayer,body:has(#chat[hidden]) #petDim{display:none!i
 #ppMsg{min-height:18px;font-size:12px;color:var(--t0);margin-bottom:6px}
 `;
 document.head.append(st);
-const dim=document.createElement("div");dim.id="petDim";
 const layer=document.createElement("div");layer.id="petLayer";
 const modal=document.createElement("div");modal.id="petGossipModal";modal.hidden=true;
 modal.innerHTML='<div id="petGossipCard" role="dialog" aria-modal="true" aria-labelledby="petGossipTitle"><button id="petGossipClose" type="button" aria-label="Đóng">×</button><h3 id="petGossipTitle">🗣️ Pet hóng chuyện</h3><p>Nhập chuyện cậu muốn nhắn. Khi cậu và người kia cùng online, pet của cậu sẽ chạy sang kể riêng cho pet của họ. Nếu họ chưa online, cứ 10 giây pet lại chạy sang báo là sẽ kể khi họ ngủ dậy.</p><textarea id="petGossipText" maxlength="300" placeholder="Chuyện muốn kể..."></textarea><button id="petGossipSend" type="button">Nhờ pet kể 🤫</button><div id="petGossipStatus" aria-live="polite"></div><h4>⏳ Chuyện cậu đã nhờ kể</h4><div id="petGossipOut"></div><h4>📨 Chuyện pet đã kể cho cậu</h4><div id="petGossipIn"></div></div>';
-document.body.append(dim,layer,modal);
+document.body.append(layer,modal);
 $("petGossipClose").addEventListener("click",closePetGossip);
 modal.addEventListener("click",e=>{if(e.target===modal)closePetGossip();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closePetGossip();});
@@ -5116,15 +5108,13 @@ el.innerHTML='<div class="pet-bubble" hidden></div><div class="pet-crown">👑</
 $("petLayer").append(el);
 const p={uid,el,x:40+(petHash(uid)%Math.max(160,innerWidth-120)),busy:false,timer:null,busyT:null,bubbleT:null,flip:el.querySelector(".pet-flip")};
 el.style.left=p.x+"px";el.style.bottom=(8+(petHash(uid+"y")%22))+"px";
-el.addEventListener("click",()=>{if(uid===user?.uid)petFeed();});
 petWander(p);
 return p;
 }
 function petUpdate(p,uid,d){
 if(p.type!==d.type){p.type=d.type;const art=p.el.querySelector(".pet-art");art.innerHTML=PET_ART[d.type]||"";const wn=PET_TYPES[d.type]?.w||68,w=wn+"px";art.style.width=w;art.style.height=w;art.style.setProperty("--bs",(wn/540).toFixed(4));}
-const pts=Number(d.points)||0,mine=uid===user?.uid;
-const tag=p.el.querySelector(".pet-tag");tag.textContent=(d.name||d.owner||"Pet")+" · 🍖"+pts+(mine?"/"+PET_GOAL:"");tag.title=d.owner?("Pet của "+d.owner):"";
-p.el.classList.toggle("goal",pts>=PET_GOAL);
+const mine=uid===user?.uid;
+const tag=p.el.querySelector(".pet-tag");tag.textContent=(d.name||d.owner||"Pet");tag.title=d.owner?("Pet của "+d.owner):"";
 p.el.classList.toggle("mine",mine);
 p.el.classList.toggle("sleeping",!petOnline(uid));
 }
@@ -5139,7 +5129,6 @@ petUpdate(p,uid,d);
 for(const [uid,p] of [...petEls]){
 if(!petsData[uid]||!petOnline(uid)){clearTimeout(p.timer);clearTimeout(p.busyT);clearTimeout(p.walkT);clearTimeout(p.bubbleT);p.el.remove();petEls.delete(uid);}
 }
-petApplyHunger();
 }
 function petMove(p,x,speed){
 x=Math.max(30,Math.min(innerWidth-30,x));
@@ -5152,7 +5141,7 @@ function petWander(p){
 clearTimeout(p.timer);
 p.timer=setTimeout(()=>{
 if(!petEls.has(p.uid))return;
-const still=p.busy||!petOnline(p.uid)||p.el.classList.contains("hungry");
+const still=p.busy||!petOnline(p.uid);
 if(!still)petMove(p,30+Math.random()*Math.max(60,innerWidth-60),38);
 petWander(p);
 },3000+Math.random()*4000);
@@ -5167,7 +5156,7 @@ p.bubbleT=setTimeout(()=>{b.hidden=true},ms||6000);
 function petHideBubble(uid){const p=petEls.get(uid);if(!p)return;clearTimeout(p.bubbleT);p.el.querySelector(".pet-bubble").hidden=true;}
 function petRun(fromUid,toUid,hold){
 const a=petEls.get(fromUid),b=petEls.get(toUid);
-if(!a||!b||a.el.classList.contains("hungry"))return;
+if(!a||!b)return;
 a.busy=true;
 petMove(a,b.x+(a.x<b.x?-52:52),170);
 clearTimeout(a.busyT);a.busyT=setTimeout(()=>{a.busy=false},hold);
@@ -5180,35 +5169,6 @@ const h=document.createElement("span");h.className="floating-heart";h.textConten
 h.style.left=(r.left+r.width/2+(Math.random()-.5)*50)+"px";h.style.top=(r.top+r.height*.2)+"px";
 h.style.fontSize=(18+Math.random()*12)+"px";h.style.setProperty("--drift",((Math.random()-.5)*90)+"px");
 document.body.append(h);h.addEventListener("animationend",()=>h.remove(),{once:true});
-}
-}
-function petApplyHunger(){
-const me=user?.uid,hungry=petIsHungry(),dim=$("petDim");
-if(dim)dim.classList.toggle("on",hungry&&petEls.has(me));
-const p=petEls.get(me);if(!p)return;
-const was=p.el.classList.contains("hungry");
-p.el.classList.toggle("hungry",hungry);
-if(hungry&&!was)petSay(me,"Tớ đói quá! Chạm vào tớ để cho ăn nhé 🍖",3600000);
-if(!hungry&&was)petHideBubble(me);
-}
-async function petFeed(){
-if(!user||!db||!petIsHungry())return;
-const now=Date.now(),old=petsData[user.uid];
-petsData[user.uid]={...old,lastFed:now,points:(Number(old.points)||0)+1};
-petSyncEls();petPop(user.uid,"🍖");petPop(user.uid,"💗",2);
-try{
-const res=await runTransaction(ref(db,`pets/${user.uid}`),cur=>{
-if(!cur)return cur;
-return{...cur,points:(Number(cur.points)||0)+1,lastFed:now,updatedAt:now};
-});
-const pts=Number(res.snapshot.val()?.points)||0;
-if(pts===PET_GOAL){
-petPop(user.uid,"🎉",8);
-addAminoToast("pet:goal:"+user.uid,"👑","Đạt mốc "+PET_GOAL+" điểm!","Pet của "+displayName+" đã được cho ăn đủ "+PET_GOAL+" lần 🎉",Date.now());
-}
-}catch(error){
-petsData[user.uid]=old;petSyncEls();
-$("chatStatus").textContent="Chưa cho pet ăn được: "+(error.message||error);
 }
 }
 let petPickerChecked=false;
@@ -5261,7 +5221,7 @@ setTimeout(()=>remove(actRef).catch(()=>{}),25000);
 await petSleep(5000);
 }
 async function petGossipStep(){
-if(petBusy||!user||!db||petIsHungry())return;
+if(petBusy||!user||!db)return;
 const list=Object.entries(petPendingData||{}).filter(([,g])=>g&&g.targets).sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0));
 for(const [id,g] of list){
 const left=Object.entries(g.targets).filter(([u,t])=>!t&&petsData[u]);
@@ -5326,10 +5286,273 @@ petGossipRender();
 setTimeout(()=>$("petGossipText").focus(),50);
 }
 function closePetGossip(){const m=$("petGossipModal");if(m)m.hidden=true;}
+/* ===== NHÀ BĂNG CỦA LUNA: cứ 2 phút Luna chạy ra trộm 1 tin nhắn giấu vào nhà; đổi 1 🐟 để lấy lại; online 1 phút +2 🐟 ===== */
+const LUNA_STEAL_MS=120000,LUNA_FISH_MS=60000,LUNA_MAX_STOLEN=100;
+let lunaData={fish:0,fishAt:0,stolen:{}},lunaStarted=false,lunaStealBusy=false,lunaAnimKey="",lunaStealAcc=0,lunaFishAcc=0,lunaRevealed=[],lunaWarned=false;
+const chatDataMap=new Map();
+function lunaIsStolen(key){return !!(key&&lunaData.stolen&&lunaData.stolen[key]);}
+function lunaFishCount(){return Math.max(0,Math.floor(Number(lunaData.fish)||0));}
+function lunaStolenBox(key,data){
+const box=document.createElement("div");box.className="message luna-stolen";box.dataset.key=key;
+const sender=document.createElement("span");sender.className="sender";sender.textContent=data.name||"Khách";
+const time=document.createElement("small");time.className="message-time";time.textContent=formatTime(data.createdAt);
+const header=document.createElement("div");header.className="message-header";header.append(sender,time);
+const body=document.createElement("div");body.className="message-body";
+body.textContent="🚨 Tin nhắn này đã bị Luna đánh cắp! Vào nhà băng của Luna, đổi 1 🐟 để xem lại.";
+const btn=document.createElement("button");btn.type="button";btn.className="luna-open";btn.textContent="🧊 Vào nhà Luna";
+btn.addEventListener("click",openLunaHouse);
+box.append(header,body,btn);
+return box;
+}
+function lunaRerender(key){
+const h=window.lunaChatHook;if(!h)return null;
+const old=h.nodes.get(key),d=chatDataMap.get(key);
+if(!old||!d||!old.isConnected)return null;
+const nb=h.build(d,key);old.replaceWith(nb);h.nodes.set(key,nb);
+return nb;
+}
+function lunaInit(){
+if($("lunaLayer"))return;
+const st=document.createElement("style");st.id="lunaStyle";
+st.textContent=`#lunaLayer{position:fixed;inset:0;z-index:9991;pointer-events:none;overflow:hidden}
+body:has(#chat[hidden]) #lunaLayer{display:none!important}
+#lunaHouse{position:absolute;right:8px;bottom:70px;display:flex;flex-direction:column;align-items:center;gap:3px;width:auto;min-width:0;padding:0;border:0;border-radius:12px;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;transform-origin:50% 100%}
+#lunaHouse:focus-visible{outline:3px solid #5aa6d6;outline-offset:3px}
+#lunaHouse svg{display:block;filter:drop-shadow(0 3px 3px #0003)}
+#lunaHouse.bump{animation:lunaBump .55s ease-out}
+#lunaFishBadge{padding:1px 9px;border-radius:999px;background:#fff;color:#1f3b5c;border:1.5px solid #7fb6dc;font:700 11px/1.5 Arial,sans-serif;box-shadow:0 1px 4px #0003}
+#lunaStolenDot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#d32f2f;color:#fff;font:700 11px/18px Arial,sans-serif;text-align:center;box-shadow:0 1px 4px #0004}
+#lunaStolenDot[hidden]{display:none}
+.pet.luna-thief{left:0;top:0;opacity:0;transition:opacity .25s;z-index:2}
+.pet.luna-thief.on{opacity:1}
+.luna-thief .luna-loot{display:none;position:absolute;right:-4px;top:4px;width:28px;height:19px;border-radius:5px;background:#fff;border:2px solid #d32f2f;color:#d32f2f;font:700 10px/15px Arial,sans-serif;text-align:center;box-shadow:0 2px 5px #0004;transform:rotate(12deg);z-index:3}
+.luna-thief.carry .luna-loot{display:block}
+@keyframes lunaBump{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}60%{transform:scale(.96,1.06)}100%{transform:scale(1)}}
+@keyframes lunaPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
+#messages .message.luna-stolen{background:#fdecec!important;border:1px solid #f1a5a5!important;border-left:4px solid #d32f2f!important;color:#9f1f1f}
+#messages .message.luna-stolen .sender{color:#b71c1c}
+#messages .message.luna-stolen .message-body{font-weight:700}
+#messages .message.luna-stolen .luna-open{margin-top:6px;padding:4px 12px;font-size:12px;border:0;border-radius:999px;background:#d32f2f;color:#fff;cursor:pointer}
+#messages .message.luna-stolen.pop{animation:lunaPop .45s ease-out}
+html[data-theme="galaxy"] #messages .message.luna-stolen{background:rgba(120,20,35,.55)!important;color:#ffc9c9;border-color:#ff7b7b!important}
+html[data-theme="galaxy"] #messages .message.luna-stolen .sender{color:#ffb4b4}
+#lunaModal{position:fixed;inset:0;z-index:10075;background:rgba(20,40,70,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+#lunaModal[hidden]{display:none}
+#lunaCard{position:relative;width:min(460px,100%);max-height:92dvh;overflow:auto;padding:18px;border-radius:18px;background:var(--t13,#fff);color:var(--gx-ink,#292536);border:1px solid var(--t4,#ddd);box-shadow:0 10px 34px #0005}
+#lunaCard h3{margin:0 34px 6px 0;color:var(--t0)}
+#lunaCard h4{margin:16px 0 6px;font-size:13px;color:var(--t0)}
+#lunaCard p{margin:0 0 8px;font-size:12.5px;line-height:1.5;opacity:.85}
+#lunaClose{position:absolute;right:10px;top:10px;width:32px;height:32px;padding:0;border-radius:50%;font-size:20px;line-height:1}
+.lh-item{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(211,47,47,.4);background:rgba(211,47,47,.08);font-size:12.5px}
+.lh-item small{opacity:.75}
+.lh-redeem{flex:none;padding:5px 12px;font-size:12px}
+.lh-empty{font-size:12.5px;opacity:.75}
+.lh-back{margin-bottom:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(60,140,90,.45);background:rgba(60,140,90,.1);font-size:12.5px;overflow-wrap:anywhere}
+#lunaMsg{min-height:18px;margin-top:8px;font-size:12px;color:var(--t0)}
+@media(prefers-reduced-motion:reduce){#lunaHouse.bump,#messages .message.luna-stolen.pop{animation:none}}
+`;
+document.head.append(st);
+const layer=document.createElement("div");layer.id="lunaLayer";
+layer.innerHTML='<button id="lunaHouse" type="button" aria-label="Mở nhà băng của Luna" title="Nhà băng của Luna"><svg viewBox="0 0 120 84" width="78" height="55" aria-hidden="true"><defs><linearGradient id="igA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6fcff"/><stop offset="1" stop-color="#b3dcf8"/></linearGradient></defs><ellipse cx="60" cy="79" rx="56" ry="5" fill="#a9cfe9" opacity=".6"/><path d="M8 78 A52 52 0 0 1 112 78 Z" fill="url(#igA)" stroke="#7fb6dc" stroke-width="2"/><path d="M14 62H106M22 46H98M40 31H80M26 78V62M94 78V62M34 62V46M60 62V46M86 62V46M47 46V31M73 46V31M60 31V27" fill="none" stroke="#8fc2e6" stroke-width="1.4"/><path d="M42 78V64Q42 52 60 52Q78 52 78 64V78Z" fill="#24425f"/><path d="M47 78V66Q47 57 60 57Q73 57 73 66V78Z" fill="#17304b"/><path d="M20 50Q30 30 52 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg><span id="lunaFishBadge">🐟 0</span><span id="lunaStolenDot" hidden>0</span></button><div id="lunaPet" class="pet luna-thief" aria-hidden="true"><div class="pet-bubble" hidden></div><div class="pet-wrap"><div class="pet-flip"><div class="pet-art"></div></div></div><span class="luna-loot">✉</span><div class="pet-tag">Luna</div></div>';
+const modal=document.createElement("div");modal.id="lunaModal";modal.hidden=true;
+modal.innerHTML='<div id="lunaCard" role="dialog" aria-modal="true" aria-labelledby="lunaTitle"><button id="lunaClose" type="button" aria-label="Đóng">×</button><h3 id="lunaTitle">🧊 Nhà băng của Luna</h3><p>Cậu đang có <b id="lunaFishNum">0</b> 🐟. Online mỗi 1 phút được +2 🐟. Đổi 1 🐟 để Luna trả lại 1 tin nhắn.</p><h4>Luna đang giấu</h4><div id="lunaList"></div><div id="lunaBackWrap" hidden><h4>Vừa lấy lại</h4><div id="lunaBack"></div></div><div id="lunaMsg" aria-live="polite"></div></div>';
+document.body.append(layer,modal);
+const art=layer.querySelector(".pet-art");art.innerHTML=PET_ART.seal;art.style.width="78px";art.style.height="78px";
+$("lunaHouse").addEventListener("click",openLunaHouse);
+$("lunaClose").addEventListener("click",closeLunaHouse);
+modal.addEventListener("click",e=>{if(e.target===modal)closeLunaHouse();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeLunaHouse();});
+lunaPlaceHouse();
+}
+function lunaPlaceHouse(){
+const hs=$("lunaHouse"),c=$("composer");if(!hs||!c)return;
+const cr=c.getBoundingClientRect(),mr=messages.getBoundingClientRect();
+if(!cr.height||!mr.width){hs.style.visibility="hidden";return;}
+hs.style.visibility="";
+hs.style.right=Math.max(6,innerWidth-mr.right+8)+"px";
+hs.style.bottom=Math.max(6,innerHeight-cr.top+4)+"px";
+}
+function lunaDoor(){
+const sv=$("lunaHouse").querySelector("svg").getBoundingClientRect();
+return{x:sv.left+sv.width/2,y:sv.bottom-4};
+}
+function lunaGo(fx,fy,sec){
+return new Promise(res=>{
+const el=$("lunaPet"),fl=el.querySelector(".pet-flip"),cur=parseFloat(el.style.left)||0;
+fl.style.transform=fx<cur?"scaleX(-1)":"scaleX(1)";
+el.style.transition="left "+sec+"s ease-in-out, top "+sec+"s ease-in-out, opacity .25s";
+el.classList.add("walking");
+requestAnimationFrame(()=>{el.style.left=fx+"px";el.style.top=(fy-84)+"px";});
+setTimeout(()=>{el.classList.remove("walking");res();},sec*1000+60);
+});
+}
+function lunaFloat(text){
+const hs=$("lunaHouse");if(!hs)return;
+const r=hs.getBoundingClientRect(),h=document.createElement("span");
+h.className="floating-heart";h.textContent=text;
+h.style.left=(r.left+r.width/2)+"px";h.style.top=r.top+"px";h.style.fontSize="20px";h.style.setProperty("--drift","0px");
+document.body.append(h);h.addEventListener("animationend",()=>h.remove(),{once:true});
+}
+async function lunaSteal(){
+if(lunaStealBusy||!user||!db||!$("lunaHouse")||!window.lunaChatHook)return false;
+if(Object.keys(lunaData.stolen||{}).length>=LUNA_MAX_STOLEN)return false;
+const h=window.lunaChatHook,mr=messages.getBoundingClientRect(),cands=[];
+h.nodes.forEach((box,key)=>{
+const d=chatDataMap.get(key);
+if(!d||!box.isConnected||lunaIsStolen(key)||box.classList.contains("system-message")||box.classList.contains("luna-stolen"))return;
+if(d.name==="Thông báo hệ thống"||!d.text||d.text==="📷")return;
+const r=box.getBoundingClientRect();
+if(r.height>0&&r.top>=mr.top-4&&r.bottom<=mr.bottom+4)cands.push({key,box,d});
+});
+if(!cands.length)return false;
+const pick=cands[Math.floor(Math.random()*cands.length)];
+lunaStealBusy=true;lunaAnimKey=pick.key;
+const el=$("lunaPet"),house=$("lunaHouse"),bub=el.querySelector(".pet-bubble"),door=lunaDoor();
+const info={name:String(pick.d.name||"Khách").slice(0,24),text:String(pick.d.text).slice(0,1000),at:Date.now(),ts:Number(pick.d.createdAt)||0};
+try{
+el.style.transition="none";el.style.left=door.x+"px";el.style.top=(door.y-84)+"px";void el.offsetWidth;
+el.classList.add("on");
+const saving=set(ref(db,`lunaHouse/${user.uid}/stolen/${pick.key}`),info);
+saving.catch(()=>{});
+const r=pick.box.getBoundingClientRect();
+const tx=Math.min(Math.max(r.left+Math.min(r.width/2,160),mr.left+44),mr.right-44),ty=Math.min(innerHeight-8,Math.max(90,r.bottom-4));
+await lunaGo(tx,ty,Math.min(2.6,Math.max(1,Math.hypot(tx-door.x,ty-door.y)/240)));
+bub.textContent="Của tớ nha! 🤭";bub.hidden=false;
+const bx=pick.box;
+bx.style.transition="transform .7s cubic-bezier(.5,0,.9,.4),opacity .7s";bx.style.transformOrigin="center";bx.style.transform="scale(.04) rotate(-14deg)";bx.style.opacity=".1";
+await petSleep(760);
+await saving;
+bub.hidden=true;el.classList.add("carry");
+lunaAnimKey="";
+lunaData.stolen=lunaData.stolen||{};
+if(!lunaData.stolen[pick.key])lunaData.stolen[pick.key]=info;
+const nb=lunaRerender(pick.key);if(nb)nb.classList.add("pop");
+lunaRenderList();
+await petSleep(300);
+const d2=lunaDoor();
+await lunaGo(d2.x,d2.y,Math.min(2.6,Math.max(1,Math.hypot(d2.x-tx,d2.y-ty)/240)));
+el.classList.remove("carry","on");
+house.classList.remove("bump");void house.offsetWidth;house.classList.add("bump");
+return true;
+}catch(error){
+const bx=pick.box;bx.style.transition="";bx.style.transform="";bx.style.opacity="";
+bub.textContent="Hụt rồi 😿";bub.hidden=false;
+await petSleep(1200);bub.hidden=true;
+const d3=lunaDoor();await lunaGo(d3.x,d3.y,1.2);
+el.classList.remove("carry","on");
+$("chatStatus").textContent="Luna chưa giấu được tin: "+(error.message||error)+" (kiểm tra Firebase Rules).";
+return false;
+}finally{
+lunaStealBusy=false;lunaAnimKey="";
+}
+}
+async function lunaEarn(){
+if(!user||!db)return;
+try{
+const res=await runTransaction(ref(db,`lunaHouse/${user.uid}`),cur=>{
+const c=cur||{},now=Date.now();
+if(cur&&now-(Number(c.fishAt)||0)<55000)return;
+return{...c,fish:(Number(c.fish)||0)+2,fishAt:now};
+});
+if(res.committed)lunaFloat("🐟 +2");
+}catch(error){
+if(!lunaWarned){lunaWarned=true;$("chatStatus").textContent="Chưa cộng được cá: "+(error.message||error)+" (kiểm tra Firebase Rules).";}
+}
+}
+async function lunaRedeem(key){
+const msg=$("lunaMsg"),s=lunaData.stolen&&lunaData.stolen[key];
+if(!s||!user||!db)return;
+if(lunaFishCount()<1){msg.textContent="Cậu chưa có 🐟 nào, online thêm để Luna cho cá nhé.";return;}
+msg.textContent="Đang đổi cá với Luna...";
+document.querySelectorAll(".lh-redeem").forEach(b=>b.disabled=true);
+try{
+const res=await runTransaction(ref(db,`lunaHouse/${user.uid}`),cur=>{
+if(!cur)return cur;
+if(!cur.stolen||!cur.stolen[key]||(Number(cur.fish)||0)<1)return;
+const next={...cur,fish:Number(cur.fish)-1,stolen:{...cur.stolen}};
+delete next.stolen[key];
+if(!Object.keys(next.stolen).length)delete next.stolen;
+return next;
+});
+if(res.committed){
+lunaRevealed.unshift({name:s.name,text:s.text,ts:s.ts||s.at});lunaRevealed=lunaRevealed.slice(0,10);
+msg.textContent="Luna đã trả lại tin nhắn 🦭";
+}else msg.textContent="Chưa đổi được, cậu thử lại nhé.";
+}catch(error){
+msg.textContent="Chưa đổi được: "+(error.message||error)+" (kiểm tra Firebase Rules).";
+}finally{lunaRenderList();}
+}
+function lunaRenderBadge(){
+const b=$("lunaFishBadge");if(b)b.textContent="🐟 "+lunaFishCount();
+const n=Object.keys(lunaData.stolen||{}).length,dot=$("lunaStolenDot");
+if(dot){dot.hidden=!n;dot.textContent=String(n);dot.title=n+" tin đang bị giấu";}
+}
+function lunaRenderList(){
+lunaRenderBadge();
+const modal=$("lunaModal");if(!modal||modal.hidden)return;
+$("lunaFishNum").textContent=lunaFishCount();
+const list=$("lunaList");list.replaceChildren();
+const items=Object.entries(lunaData.stolen||{}).sort((a,b)=>(Number(b[1].at)||0)-(Number(a[1].at)||0));
+if(!items.length){const e=document.createElement("div");e.className="lh-empty";e.textContent="Luna chưa giấu tin nào. Cứ chat tiếp nhé, cứ 2 phút Luna lại ra tay một lần 🦭";list.append(e);}
+for(const [key,s] of items){
+const row=document.createElement("div");row.className="lh-item";
+const info=document.createElement("div");
+const who=document.createElement("b");who.textContent=s.name||"Khách";
+const when=document.createElement("small");when.textContent=" · "+uidFmt(s.ts||s.at);
+info.append(who,when);
+const btn=document.createElement("button");btn.type="button";btn.className="lh-redeem";btn.textContent="Đổi 1 🐟";btn.disabled=lunaFishCount()<1;
+btn.addEventListener("click",()=>lunaRedeem(key));
+row.append(info,btn);list.append(row);
+}
+const back=$("lunaBack");back.replaceChildren();
+lunaRevealed.forEach(r=>{
+const it=document.createElement("div");it.className="lh-back";
+const b=document.createElement("b");b.textContent=(r.name||"Khách")+": ";
+it.append(b,document.createTextNode(String(r.text||"")));back.append(it);
+});
+$("lunaBackWrap").hidden=!lunaRevealed.length;
+}
+function openLunaHouse(){
+if(!user||!db)return;
+lunaInit();
+$("lunaModal").hidden=false;$("lunaMsg").textContent="";
+lunaRenderList();
+}
+function closeLunaHouse(){const m=$("lunaModal");if(m)m.hidden=true;lunaRevealed=[];}
+function lunaTick(){
+if(!user||!db)return;
+lunaPlaceHouse();
+if(document.hidden||$("chat").hidden)return;
+lunaFishAcc+=1000;
+if(lunaFishAcc>=LUNA_FISH_MS){lunaFishAcc=0;lunaEarn();}
+lunaStealAcc=Math.min(LUNA_STEAL_MS,lunaStealAcc+1000);
+if(lunaStealAcc>=LUNA_STEAL_MS&&!lunaStealBusy&&$("lunaModal").hidden){
+lunaStealAcc=LUNA_STEAL_MS-10000;
+lunaSteal().then(ok=>{if(ok)lunaStealAcc=0;});
+}
+}
+function lunaHouseStart(){
+if(lunaStarted||!user||!db)return;
+lunaStarted=true;
+lunaInit();
+onValue(ref(db,`lunaHouse/${user.uid}`),snap=>{
+const prev=lunaData.stolen||{},v=snap.val()||{};
+lunaData={fish:Number(v.fish)||0,fishAt:Number(v.fishAt)||0,stolen:v.stolen||{}};
+new Set([...Object.keys(prev),...Object.keys(lunaData.stolen)]).forEach(k=>{
+if(k===lunaAnimKey)return;
+if(!!prev[k]!==!!lunaData.stolen[k])lunaRerender(k);
+});
+lunaRenderList();
+},error=>{$("chatStatus").textContent="Không đọc được nhà Luna: "+(error.message||error)+" (kiểm tra Firebase Rules).";});
+setInterval(lunaTick,1000);
+addEventListener("resize",lunaPlaceHouse);
+}
+
 function startPetWorld(){
 if(petStarted||!user||!db)return;
 petStarted=true;petStartAt=Date.now();
 petInit();
+lunaHouseStart();
 onValue(ref(db,"pets"),snap=>{petsData=snap.val()||{};petSyncEls();petGossipRender();if(!petPickerChecked){petPickerChecked=true;const m=petsData[user.uid];if(!m||!PET_TYPES[m.type])showPetPicker();else if(m.owner!==displayName)set(ref(db,`pets/${user.uid}/owner`),displayName).catch(()=>{});}},error=>{
 $("chatStatus").textContent="Không đọc được pet: "+(error.message||error)+" (kiểm tra Firebase Rules).";
 });
@@ -5350,7 +5573,6 @@ petRun(a.from,a.to,6000);
 setTimeout(()=>petSay(a.from,"Khi nào cậu ngủ dậy, tớ có chuyện muốn kể với cậu nè 💤",5000),3000);
 }
 });
-setInterval(petApplyHunger,1000);
 setInterval(()=>{
 const key=Object.keys(petsData).filter(petOnline).sort().join();
 if(key!==petOnlineKey){petOnlineKey=key;petSyncEls();petGossipRender();petGossipStep();}
