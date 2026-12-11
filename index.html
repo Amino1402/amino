@@ -369,7 +369,7 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
       <form id="composer">
         <button id="chatAttach" type="button" title="Gửi ảnh" aria-label="Gửi ảnh">📎</button>
         <input id="chatFile" type="file" accept="image/*" hidden>
-        <input id="message" maxlength="1000" placeholder="Nhập tin nhắn ở đây nè cậu... (gõ @luna để hỏi Luna)" autocomplete="off">
+        <input id="message" maxlength="1000" placeholder="Nhập tin nhắn ở đây nè cậu... " autocomplete="off">
         <button type="submit">Gửi</button>
       </form>
       <div id="typingIndicator" aria-live="polite"></div>
@@ -4425,7 +4425,7 @@ const wait=document.createElement("div");wait.className="message luna-msg luna-w
 wait.innerHTML='<div class="message-header"><span class="sender">🦭 Luna</span></div><div class="message-body">đang gõ<span class="dots"></span></div>';
 messages.append(wait);messages.scrollTop=messages.scrollHeight;
 const ctl=new AbortController(),killer=setTimeout(()=>ctl.abort(),300000);
-const q=raw.replace(/luna\b/ig,"").replace(/\s+/g," ").trim()||"Chào Luna!";
+const q=raw.replace(/@?luna\b/ig,"").replace(/\s+/g," ").trim()||"Chào Luna!";
 const who=String(displayName||"bạn").replace(/[\[\]\r\n]/g," ").trim().slice(0,24)||"bạn";
 const tag="[Người đang nhắn: "+who+"] ";
 const entry={role:"user",content:image?[{type:"text",text:tag+(q==="Chào Luna!"?"Hãy mô tả ảnh này.":q)},{type:"image_url",image_url:{url:image}}]:tag+q};
@@ -5760,7 +5760,7 @@ try{
 const sending=set(push(ref(db,"publicChat/messages")),{
 uid:user.uid,name:displayName,text,createdAt:Date.now(),...(image?{image}:{})
 });
-if(/(^|\s)@luna\b/i.test(typed))askLuna(typed,image);
+if(/(^|\s)@?luna\b/i.test(typed))askLuna(typed,image);
 await sending;
 floatHearts();
 clearTimeout(typingWriteTimer);
