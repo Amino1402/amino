@@ -474,7 +474,42 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
     <textarea id="diaryText" maxlength="10000" placeholder="Chia sẻ hôm nay của cậu thế nào nhé 💜"></textarea>
     <small id="diarySaveStatus" aria-live="polite">Nhật ký tự động lưu.</small>
     <button id="diaryDelete" type="button" hidden>Xóa nhật ký</button>
+/* ===== NHẬP TIN NHẮN BẰNG GIỌNG NÓI ===== */
 
+(function(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const attach=document.getElementById("chatAttach"),input=document.getElementById("message");
+if(!attach||!input)return;
+const btn=document.createElement("button");
+btn.type="button";btn.id="chatMic";btn.textContent="🎤";
+btn.title="Nói để nhập tin nhắn";btn.setAttribute("aria-label","Nhập bằng giọng nói");
+attach.after(btn);
+const st=document.createElement("style");
+st.textContent="#chatMic{border:0;background:transparent;font-size:20px;cursor:pointer;padding:0 6px}"+
+"#chatMic.rec{animation:micPulse 1s infinite;filter:drop-shadow(0 0 6px #e53935)}"+
+"@keyframes micPulse{50%{transform:scale(1.25)}}";
+document.head.appendChild(st);
+if(!SR){btn.style.opacity=".4";btn.onclick=()=>alert("Trình duyệt này chưa hỗ trợ nhập giọng nói. Dùng Chrome, Edge hoặc Safari nhé.");return;}
+let rec=null,base="";
+function stop(){if(rec){try{rec.stop();}catch(e){}}}
+btn.onclick=()=>{
+if(rec){stop();return;}
+rec=new SR();rec.lang="vi-VN";rec.interimResults=true;rec.continuous=false;
+base=input.value?input.value.trimEnd()+" ":"";
+rec.onstart=()=>btn.classList.add("rec");
+rec.onresult=e=>{
+let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
+input.value=(base+t).slice(0,input.maxLength>0?input.maxLength:1000);
+input.dispatchEvent(new Event("input",{bubbles:true}));
+};
+rec.onerror=e=>{
+const m={"not-allowed":"Cậu chưa cho phép dùng micro.","service-not-allowed":"Cậu chưa cho phép dùng micro.","no-speech":"Không nghe thấy gì cả.","audio-capture":"Không tìm thấy micro."};
+const s=document.getElementById("chatStatus");if(s)s.textContent=m[e.error]||("Lỗi giọng nói: "+e.error);
+};
+rec.onend=()=>{btn.classList.remove("rec");rec=null;input.focus();};
+try{rec.start();}catch(e){rec=null;}
+};
+})();
     <!-- ĐÃ CHUYỂN XUỐNG CUỐI TRANG -->
     <section id="diaryViews">
       <button id="diaryViewsToggle" type="button">👀 Ai đã xem nhật ký ngày này (0)</button>
