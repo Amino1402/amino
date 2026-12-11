@@ -4200,7 +4200,7 @@ function showAminoHostNotice(){
   close.addEventListener("click",()=>notice.remove());
   notice.append(heading,message,close);
   document.body.appendChild(notice);
-  window.setTimeout(()=>notice.remove(),120000);
+  window.setTimeout(()=>notice.remove(),4000);
 }
 
 /* ĐĂNG NHẬP */
@@ -4246,7 +4246,7 @@ if(scrollQueued)return;scrollQueued=true;
 requestAnimationFrame(()=>{scrollQueued=false;messages.scrollTop=messages.scrollHeight});
 };
 const nearBottom=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;
-const buildMessage=(data,key)=>{
+const buildMessageRaw=(data,key)=>{
 if(key)chatDataMap.set(key,data);
 if(key&&data.name!=="Thông báo hệ thống"&&lunaIsStolen(key))return lunaStolenBox(key,data);
 const box=document.createElement("div");
@@ -4286,6 +4286,20 @@ body.after(img);
 }
 return box;
 };
+const chatTs=new Map();
+const buildMessage=(data,key)=>{const b=buildMessageRaw(data,key);if(key)b.dataset.mk=key;return b;};
+/* Chèn tin vào đúng vị trí theo createdAt (tránh tin đến muộn / lệch giờ bị dồn xuống cuối) */
+const placeMsg=(box,key,ts)=>{
+ts=Number(ts)||0;chatTs.set(key,ts);
+let n=messages.lastElementChild;
+while(n){
+if(n===olderBtn)break;
+const k=n.dataset&&n.dataset.mk;
+if(k&&k!==key){const t=chatTs.get(k)||0;if(t<ts||(t===ts&&k<key))break;}
+n=n.previousElementSibling;
+}
+if(n)n.after(box);else olderBtn.after(box);
+};
 window.lunaChatHook={nodes:chatNodes,build:buildMessage};
 const chatError=error=>{
 $("chatStatus").textContent="Không đọc được tin nhắn: "+error.message;
@@ -4304,7 +4318,7 @@ try{
 const first=await get(query(chatRef,orderByChild("createdAt"),limitToLast(CHAT_PAGE)));
 first.forEach(c=>{
 const d=c.val()||{};trackTs(d.createdAt);
-const box=buildMessage(d,c.key);messages.append(box);chatNodes.set(c.key,box);
+const box=buildMessage(d,c.key);messages.append(box);chatNodes.set(c.key,box);chatTs.set(c.key,Number(d.createdAt)||0);
 });
 hasMore=first.size>=CHAT_PAGE;
 olderBtn.hidden=!hasMore;
@@ -4312,18 +4326,18 @@ queueScroll();
 }catch(error){chatError(error)}
 initialBatch=false;
 /* 2) Chỉ nghe tin MỚI (không tải lại tin cũ) */
-const liveQuery=query(chatRef,orderByChild("createdAt"),startAt(Math.max(0,newestTs-600000)));
+const chatListenAt=Date.now();const liveQuery=query(chatRef,orderByChild("createdAt"),startAt(Math.max(0,newestTs-600000)));
 onChildAdded(liveQuery,item=>{
 if(chatNodes.has(item.key))return;
-const d=item.val()||{};trackTs(d.createdAt);
+const d=item.val()||{};if(Date.now()-chatListenAt<4000&&isFinite(oldestTs)&&(Number(d.createdAt)||0)<oldestTs)return;trackTs(d.createdAt);
 const stick=nearBottom();
 const box=buildMessage(d,item.key);
-messages.append(box);chatNodes.set(item.key,box);
+placeMsg(box,item.key,d.createdAt);chatNodes.set(item.key,box);
 if(stick)queueScroll();
 },chatError);
 onChildRemoved(liveQuery,item=>{
 chatNodes.get(item.key)?.remove();
-chatNodes.delete(item.key);chatDataMap.delete(item.key);
+chatNodes.delete(item.key);chatDataMap.delete(item.key);chatTs.delete(item.key);
 },chatError);
 /* 3) Kéo lên / bấm mũi tên để tải thêm 15 tin cũ hơn */
 const loadOlder=async()=>{
@@ -4338,7 +4352,7 @@ const prevH=messages.scrollHeight,prevTop=messages.scrollTop;
 const frag=document.createDocumentFragment();
 items.forEach(c=>{
 const d=c.val()||{};trackTs(d.createdAt);
-const box=buildMessage(d,c.key);frag.append(box);chatNodes.set(c.key,box);
+const box=buildMessage(d,c.key);frag.append(box);chatNodes.set(c.key,box);chatTs.set(c.key,Number(d.createdAt)||0);
 });
 olderBtn.after(frag);
 messages.scrollTop=prevTop+(messages.scrollHeight-prevH);
@@ -5288,7 +5302,7 @@ setTimeout(()=>$("petGossipText").focus(),50);
 function closePetGossip(){const m=$("petGossipModal");if(m)m.hidden=true;}
 /* ===== NHÀ BĂNG CỦA LUNA (dùng chung cả phòng): cứ 1 phút pet của người đang online trộm 1 tin (2 người online thì 2 pet rủ nhau đi trộm), ai cũng thấy; 1 người đổi 1 🐟 là tin về lại cho tất cả; online 1 phút +2 🐟 ===== */
 const LUNA_STEAL_MS=60000,LUNA_FISH_MS=60000,LUNA_MAX_STOLEN=100,LUNA_CATCHUP_MAX=5;
-let lunaFishData={fish:0,fishAt:0},lunaStolen={},lunaLastHeist=0,lunaLoaded=0,lunaStarted=false,lunaPlaying=false,lunaClaiming=false,lunaAnimKey="",lunaFishAcc=0,lunaTickN=0,lunaRevealed=[],lunaWarned=false,lunaChain=Promise.resolve();
+let lunaFishData={fish:0,fishAt:0},lunaStolen={},lunaLastHeist=0,lunaLoaded=0,lunaStarted=false,lunaPlaying=false,lunaClaiming=false,lunaAnimKey="",lunaFishAcc=0,lunaTickN=0,lunaRevealed=[],lunaRedeemingAll=false,lunaWarned=false,lunaChain=Promise.resolve();
 const lunaPending=new Set();
 const chatDataMap=new Map();
 function lunaIsStolen(key){return !!(key&&lunaStolen[key]);}
@@ -5350,16 +5364,19 @@ html[data-theme="galaxy"] #messages .message.luna-stolen .sender{color:#ffb4b4}
 .lh-empty{font-size:12.5px;opacity:.75}
 .lh-back{margin-bottom:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(60,140,90,.45);background:rgba(60,140,90,.1);font-size:12.5px;overflow-wrap:anywhere}
 #lunaMsg{min-height:18px;margin-top:8px;font-size:12px;color:var(--t0)}
+.luna-fly{position:fixed;z-index:10060;pointer-events:none;width:30px;height:21px;margin:-10px 0 0 -15px;border-radius:5px;background:#fff;border:2px solid #d32f2f;color:#d32f2f;font:700 12px/17px Arial,sans-serif;text-align:center;box-shadow:0 2px 6px #0004;transform:rotate(-10deg)}
+#lunaRedeemAll{display:block;width:100%;margin:0 0 8px;padding:8px 12px;font-size:13px;border-radius:10px}
+#lunaRedeemAll[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#lunaHouse.bump,#messages .message.luna-stolen.pop{animation:none}}
 `;
 document.head.append(st);
 const layer=document.createElement("div");layer.id="lunaLayer";
 layer.innerHTML='<button id="lunaHouse" type="button" aria-label="Mở nhà băng của Luna" title="Nhà băng của Luna"><svg viewBox="0 0 120 84" width="78" height="55" aria-hidden="true"><defs><linearGradient id="igA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6fcff"/><stop offset="1" stop-color="#b3dcf8"/></linearGradient></defs><ellipse cx="60" cy="79" rx="56" ry="5" fill="#a9cfe9" opacity=".6"/><path d="M8 78 A52 52 0 0 1 112 78 Z" fill="url(#igA)" stroke="#7fb6dc" stroke-width="2"/><path d="M14 62H106M22 46H98M40 31H80M26 78V62M94 78V62M34 62V46M60 62V46M86 62V46M47 46V31M73 46V31M60 31V27" fill="none" stroke="#8fc2e6" stroke-width="1.4"/><path d="M42 78V64Q42 52 60 52Q78 52 78 64V78Z" fill="#24425f"/><path d="M47 78V66Q47 57 60 57Q73 57 73 66V78Z" fill="#17304b"/><path d="M20 50Q30 30 52 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg><span id="lunaFishBadge">🐟 0</span><span id="lunaStolenDot" hidden>0</span></button>';
 const modal=document.createElement("div");modal.id="lunaModal";modal.hidden=true;
-modal.innerHTML='<div id="lunaCard" role="dialog" aria-modal="true" aria-labelledby="lunaTitle"><button id="lunaClose" type="button" aria-label="Đóng">×</button><h3 id="lunaTitle">🧊 Nhà băng của Luna</h3><p>Cậu đang có <b id="lunaFishNum">0</b> 🐟. Online mỗi 1 phút được +2 🐟. Tin bị giấu là của cả phòng: chỉ cần 1 người đổi 1 🐟 là tin trở lại cho tất cả mọi người.</p><h4>Luna đang giấu</h4><div id="lunaList"></div><div id="lunaBackWrap" hidden><h4>Vừa lấy lại</h4><div id="lunaBack"></div></div><div id="lunaMsg" aria-live="polite"></div></div>';
+modal.innerHTML='<div id="lunaCard" role="dialog" aria-modal="true" aria-labelledby="lunaTitle"><button id="lunaClose" type="button" aria-label="Đóng">×</button><h3 id="lunaTitle">🧊 Nhà băng của Luna</h3><p>Cậu đang có <b id="lunaFishNum">0</b> 🐟. Online THỰC TẾ-không Exploit thì mỗi 1 phút được +2 🐟. Tin bị giấu là của cả phòng: </p><h4>Luna đang giấu</h4><button id="lunaRedeemAll" type="button" hidden>Đổi tất cả 🐟</button><div id="lunaList"></div><div id="lunaBackWrap" hidden><h4>Vừa lấy lại</h4><div id="lunaBack"></div></div><div id="lunaMsg" aria-live="polite"></div></div>';
 document.body.append(layer,modal);
 $("lunaHouse").addEventListener("click",openLunaHouse);
-$("lunaClose").addEventListener("click",closeLunaHouse);
+$("lunaClose").addEventListener("click",closeLunaHouse);$("lunaRedeemAll").addEventListener("click",lunaRedeemAll);
 modal.addEventListener("click",e=>{if(e.target===modal)closeLunaHouse();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeLunaHouse();});
 lunaPlaceHouse();
@@ -5408,10 +5425,23 @@ p.walkT=setTimeout(()=>{p.el.classList.remove("walking");res();},sec*1000+60);
 });
 }
 const heistSec=(p,x,bottom)=>Math.min(2.8,Math.max(1,Math.hypot(x-p.x,bottom-(parseFloat(p.el.style.bottom)||0))/230));
+function lunaFlyEnv(fx,fy,tx,ty,ms,vanish){
+return new Promise(res=>{
+const e=document.createElement("div");e.className="luna-fly";e.textContent="✉";
+e.style.left=fx+"px";e.style.top=fy+"px";
+e.style.transition="left "+ms+"ms cubic-bezier(.4,0,.2,1),top "+ms+"ms cubic-bezier(.4,0,.2,1),transform "+ms+"ms,opacity "+ms+"ms";
+document.body.append(e);
+requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.left=tx+"px";e.style.top=ty+"px";e.style.transform=vanish?"scale(.1) rotate(30deg)":"scale(.85) rotate(-14deg)";e.style.opacity=vanish?"0":"1";}));
+setTimeout(()=>{e.remove();res();},ms+60);
+});
+}
+const lunaClamp=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b));
+function lunaStolenList(){
+return Object.entries(lunaStolen).filter(([k,s])=>s&&!lunaPending.has(k)).sort((a,b)=>(Number(b[1].ts||b[1].at)||0)-(Number(a[1].ts||a[1].at)||0));
+}
 async function lunaPlay(key,by){
-const h=window.lunaChatHook,box=h&&h.nodes.get(key);
-const mr=messages.getBoundingClientRect();
-if(!box||!box.isConnected||!lunaStolen[key]||document.hidden||$("chat").hidden){lunaPending.delete(key);if(lunaStolen[key])lunaRerender(key);return;}
+const h=window.lunaChatHook;
+if(!lunaStolen[key]||document.hidden||$("chat").hidden){lunaPending.delete(key);if(lunaStolen[key])lunaRerender(key);lunaRenderList();return;}
 const ps=String(by||"").split(",").map(u=>petEls.get(u)).filter(Boolean);
 lunaPlaying=true;lunaAnimKey=key;
 ps.forEach(p=>{p.busy=true;p.floor=parseFloat(p.el.style.bottom)||12;clearTimeout(p.busyT);if(!p.el.querySelector(".heist-loot")){const l=document.createElement("span");l.className="heist-loot";l.textContent="✉";p.el.append(l);}});
@@ -5426,29 +5456,58 @@ petSay(b.uid,talk[1],3200);await petSleep(3300);
 }else if(ps.length===1){
 petSay(ps[0].uid,HEIST_TALK1[petHash(key)%HEIST_TALK1.length],3000);await petSleep(3100);
 }
-if(!box.isConnected||!lunaStolen[key])return;
-const r=box.getBoundingClientRect();
-const vis=r.height>0&&r.top>=mr.top-4&&r.bottom<=mr.bottom+4;
-if(vis&&ps.length){
-const tx=Math.min(Math.max(r.left+Math.min(r.width/2,160),mr.left+44),mr.right-44),ty=Math.min(innerHeight-8,Math.max(90,r.bottom-4)),bot=innerHeight-ty;
-const offs=ps.length===2?[-34,34]:[0];
+if(!lunaStolen[key])return;
+/* Xác định vị trí tin trong khung chat (đang thấy / đã cuộn khỏi màn hình / chưa tải) */
+const box=h&&h.nodes.get(key),mr=messages.getBoundingClientRect();
+const r=(box&&box.isConnected)?box.getBoundingClientRect():null;
+const seen=!!(r&&r.height>0&&r.bottom>mr.top+6&&r.top<mr.bottom-6);
+let tx,ty;
+if(seen){
+tx=lunaClamp(r.left+Math.min(r.width/2,160),mr.left+44,mr.right-44);
+ty=Math.min(innerHeight-8,Math.max(90,lunaClamp(r.bottom-4,mr.top+70,mr.bottom-6)));
+}else{
+/* tin nằm ngoài vùng đang xem: pet chạy tới mép khung chat phía có tin rồi giật lấy */
+tx=mr.left+mr.width/2;
+const above=r?r.top<mr.top:false;
+ty=Math.min(innerHeight-8,Math.max(90,r?(above?mr.top+80:mr.bottom-8):mr.top+mr.height*.5));
+}
+const lead=ps[0];
+if(ps.length){
+const bot=innerHeight-ty,offs=ps.length===2?[-34,34]:[0];
 await Promise.all(ps.map((p,i)=>heistGo(p,tx+offs[i],bot,heistSec(p,tx+offs[i],bot))));
-petSay(ps[0].uid,"Của tụi mình nha! 🤭",1500);
+petSay(lead.uid,"Của tụi mình nha! 🤭",1500);
+await petSleep(350);
 }
-if(vis){
-box.style.transition="transform .7s cubic-bezier(.5,0,.9,.4),opacity .7s";box.style.transformOrigin="center";box.style.transform="scale(.04) rotate(-14deg)";box.style.opacity=".1";
-await petSleep(760);
+/* Giật tin: tin thu nhỏ và bay thẳng vào miệng pet */
+let mouth=null;
+if(lead){const pr=lead.el.getBoundingClientRect();mouth={x:pr.left+pr.width/2,y:pr.top+pr.height*.55};}
+if(seen){
+const r2=box.getBoundingClientRect(),cx=r2.left+r2.width/2,cy=r2.top+r2.height/2;
+const dx=mouth?mouth.x-cx:0,dy=mouth?mouth.y-cy:0;
+box.style.transition="transform .8s cubic-bezier(.5,0,.9,.4),opacity .8s";box.style.transformOrigin="center";
+box.style.transform="translate("+dx+"px,"+dy+"px) scale(.04) rotate(-14deg)";box.style.opacity=".15";
+await petSleep(860);
+}else if(mouth){
+const sx=mr.left+mr.width/2,sy=Math.min(Math.max(mr.top+20,mouth.y-60),mr.bottom-20);
+await lunaFlyEnv(sx,sy,mouth.x,mouth.y,650,false);
 }
-if(ps.length)ps[0].el.classList.add("carry");
-lunaAnimKey="";lunaPending.delete(key);
+if(lead)lead.el.classList.add("carry");
 const nb=lunaStolen[key]?lunaRerender(key):null;if(nb)nb.classList.add("pop");
-lunaRenderList();
 if(ps.length){
 await petSleep(300);
+/* Mang tin về nhà băng */
 const d=lunaDoor(),dbot=innerHeight-d.y,offs=ps.length===2?[0,-34]:[0];
 await Promise.all(ps.map((p,i)=>heistGo(p,d.x+offs[i],dbot,heistSec(p,d.x+offs[i],dbot))));
-ps[0].el.classList.remove("carry");
-const house=$("lunaHouse");if(house){house.classList.remove("bump");void house.offsetWidth;house.classList.add("bump");}
+const hs=$("lunaHouse");
+if(lead&&hs){
+const pr=lead.el.getBoundingClientRect(),hr=hs.getBoundingClientRect();
+lead.el.classList.remove("carry");
+await lunaFlyEnv(pr.left+pr.width/2,pr.top+pr.height*.55,hr.left+hr.width/2,hr.top+hr.height*.55,520,true);
+}
+lunaPending.delete(key);lunaAnimKey="";
+lunaRenderList();
+if(hs){hs.classList.remove("bump");void hs.offsetWidth;hs.classList.add("bump");}
+lunaFloat("❄️ +1 tin");
 if(ps.length===2){petSay(ps[0].uid,HEIST_END2[0],2200);petSay(ps[1].uid,HEIST_END2[1],2200);}
 await petSleep(1400);
 await Promise.all(ps.map(p=>{const x=30+Math.random()*Math.max(60,innerWidth-60);return heistGo(p,x,p.floor,heistSec(p,x,p.floor));}));
@@ -5459,6 +5518,7 @@ console.warn("Pet trộm tin lỗi:",error);
 ps.forEach(p=>{p.busy=false;p.el.classList.remove("carry");if(p.floor!=null)p.el.style.bottom=p.floor+"px";});
 lunaPlaying=false;lunaAnimKey="";lunaPending.delete(key);
 if(lunaStolen[key])lunaRerender(key);
+lunaRenderList();
 }
 }
 /* Người đầu tiên thấy đã đến giờ sẽ "nhận phần" trộm (kể cả bù những lần lỡ lúc không ai online) */
@@ -5481,7 +5541,7 @@ return now;
 });
 if(!res.committed)return;
 const missed=old?Math.min(LUNA_CATCHUP_MAX,Math.max(1,Math.floor((Date.now()-old)/LUNA_STEAL_MS))):1;
-const snap=await get(query(ref(db,"publicChat/messages"),orderByChild("createdAt"),limitToLast(60)));
+const snap=await get(query(ref(db,"publicChat/messages"),orderByChild("createdAt"),limitToLast(15)));
 const pool=[];
 snap.forEach(c=>{
 const d=c.val()||{};
@@ -5512,19 +5572,14 @@ if(res.committed)lunaFloat("🐟 +2");
 if(!lunaWarned){lunaWarned=true;$("chatStatus").textContent="Chưa cộng được cá: "+(error.message||error)+" (kiểm tra Firebase Rules).";}
 }
 }
-async function lunaRedeem(key){
-const msg=$("lunaMsg"),s=lunaStolen[key];
-if(!s||!user||!db)return;
-if(lunaFishCount()<1){msg.textContent="Cậu chưa có 🐟 nào, online thêm để Luna cho cá nhé.";return;}
-msg.textContent="Đang đổi cá với Luna...";
-document.querySelectorAll(".lh-redeem").forEach(b=>b.disabled=true);
+async function lunaRedeemOne(key){
+const s=lunaStolen[key];
+if(!s)return"gone";
 const entry=ref(db,`lunaShared/stolen/${key}`);
-let claimed=false;
-try{
 let had=false;
 await runTransaction(entry,cur=>{had=cur!==null;return null;});
-if(!had){msg.textContent="Tin này vừa có người đổi rồi, cậu không mất cá 🐟";return;}
-claimed=true;
+if(!had)return"gone";
+try{
 let paid=false;
 await runTransaction(ref(db,`lunaFish/${user.uid}`),cur=>{
 paid=false;
@@ -5534,17 +5589,49 @@ paid=true;
 return{...cur,fish:Number(cur.fish)-1};
 });
 if(!paid)throw new Error("Chưa trừ được cá");
-claimed=false;
-lunaRevealed.unshift({name:s.name,text:s.text,ts:s.ts||s.at});lunaRevealed=lunaRevealed.slice(0,10);
-msg.textContent="Luna đã trả lại tin nhắn cho cả phòng 🦭";
 }catch(error){
-if(claimed)await set(entry,s).catch(()=>{});
+await set(entry,s).catch(()=>{});
+throw error;
+}
+lunaRevealed.unshift({name:s.name,text:s.text,ts:s.ts||s.at});lunaRevealed=lunaRevealed.slice(0,10);
+return"ok";
+}
+async function lunaRedeem(key){
+const msg=$("lunaMsg");
+if(!lunaStolen[key]||!user||!db||lunaRedeemingAll)return;
+if(lunaFishCount()<1){msg.textContent="Cậu chưa có 🐟 nào, online thêm để Luna cho cá nhé.";return;}
+msg.textContent="Đang đổi cá với Luna...";
+document.querySelectorAll(".lh-redeem").forEach(b=>b.disabled=true);
+try{
+const r=await lunaRedeemOne(key);
+msg.textContent=r==="ok"?"Luna đã trả lại tin nhắn cho cả phòng 🦭":"Tin này vừa có người đổi rồi, cậu không mất cá 🐟";
+}catch(error){
 msg.textContent="Chưa đổi được: "+(error.message||error)+" (kiểm tra Firebase Rules).";
 }finally{lunaRenderList();}
 }
+/* Đổi tất cả: dùng hết số cá hiện có để lấy lại các tin MỚI NHẤT đang bị giấu */
+async function lunaRedeemAll(){
+if(lunaRedeemingAll||!user||!db)return;
+const msg=$("lunaMsg"),items=lunaStolenList();
+if(!items.length){msg.textContent="Luna chưa giấu tin nào.";return;}
+const n=Math.min(lunaFishCount(),items.length);
+if(n<1){msg.textContent="Cậu chưa có 🐟 nào, online thêm để Luna cho cá nhé.";return;}
+lunaRedeemingAll=true;lunaRenderList();
+let done=0,gone=0;
+try{
+for(let i=0;i<items.length&&done<n;i++){
+msg.textContent="Đang đổi cá... ("+done+"/"+n+")";
+const r=await lunaRedeemOne(items[i][0]);
+if(r==="ok")done++;else gone++;
+}
+msg.textContent="Đã lấy lại "+done+" tin mới nhất 🦭"+(gone?" ("+gone+" tin đã có người đổi trước)":"");
+}catch(error){
+msg.textContent="Đã lấy lại "+done+" tin, dừng vì: "+(error.message||error);
+}finally{lunaRedeemingAll=false;lunaRenderList();}
+}
 function lunaRenderBadge(){
 const b=$("lunaFishBadge");if(b)b.textContent="🐟 "+lunaFishCount();
-const n=Object.keys(lunaStolen).length,dot=$("lunaStolenDot");
+const n=Object.keys(lunaStolen).filter(k=>!lunaPending.has(k)).length,dot=$("lunaStolenDot");
 if(dot){dot.hidden=!n;dot.textContent=String(n);dot.title=n+" tin đang bị giấu";}
 }
 function lunaRenderList(){
@@ -5552,7 +5639,7 @@ lunaRenderBadge();
 const modal=$("lunaModal");if(!modal||modal.hidden)return;
 $("lunaFishNum").textContent=lunaFishCount();
 const list=$("lunaList");list.replaceChildren();
-const items=Object.entries(lunaStolen).filter(([,s])=>s).sort((a,b)=>(Number(b[1].at)||0)-(Number(a[1].at)||0));
+const items=lunaStolenList();
 if(!items.length){const e=document.createElement("div");e.className="lh-empty";e.textContent="Luna chưa giấu tin nào. Cứ 1 phút pet lại đi làm đạo tặc một lần 🐾";list.append(e);}
 for(const [key,s] of items){
 const row=document.createElement("div");row.className="lh-item";
@@ -5560,10 +5647,12 @@ const info=document.createElement("div");
 const who=document.createElement("b");who.textContent=s.name||"Khách";
 const when=document.createElement("small");when.textContent=" · "+uidFmt(s.ts||s.at);
 info.append(who,when);
-const btn=document.createElement("button");btn.type="button";btn.className="lh-redeem";btn.textContent="Đổi 1 🐟";btn.disabled=lunaFishCount()<1;
+const btn=document.createElement("button");btn.type="button";btn.className="lh-redeem";btn.textContent="Đổi 1 🐟";btn.disabled=lunaFishCount()<1||lunaRedeemingAll;
 btn.addEventListener("click",()=>lunaRedeem(key));
 row.append(info,btn);list.append(row);
 }
+const ra=$("lunaRedeemAll"),rn=Math.min(lunaFishCount(),items.length);
+if(ra){ra.hidden=!items.length;ra.disabled=rn<1||lunaRedeemingAll;ra.textContent=rn>0?("Đổi tất cả: "+rn+" 🐟 → lấy lại "+rn+" tin mới nhất"):"Đổi tất cả 🐟 (chưa đủ cá)";}
 const back=$("lunaBack");back.replaceChildren();
 lunaRevealed.forEach(r=>{
 const it=document.createElement("div");it.className="lh-back";
@@ -5603,7 +5692,7 @@ const prev=lunaStolen;lunaStolen=snap.val()||{};
 const first=!(lunaLoaded&2);lunaLoaded|=2;
 Object.keys(lunaStolen).forEach(k=>{
 if(prev[k])return;
-const recent=Date.now()-(Number(lunaStolen[k].at)||0)<15000;
+const recent=Date.now()-(Number(lunaStolen[k].at)||0)<30000;
 if(recent&&!first){const by=lunaStolen[k].by;lunaPending.add(k);lunaChain=lunaChain.then(()=>lunaPlay(k,by)).catch(()=>{});}
 else lunaRerender(k);
 });
