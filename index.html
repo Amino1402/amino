@@ -327,7 +327,7 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
 <p class="about-sub">Giới thiệu nhanh các tính năng của web.</p>
 <ul>
 <li><b>Phòng chat chung:</b> nhắn tin với mọi người, thấy ai đang online, ai đang gõ, và có thông báo hệ thống khi ai đó vào hoặc ra.</li>
-<li><b>Luna 🦭:</b> bot AI nằm ngay trong phòng chat chung, gõ <b>@luna</b> kèm câu hỏi là Luna trả lời, mọi người đều thấy.</li>
+<li><b>Luna 🦭:</b> bot AI nằm ngay trong phòng chat chung, gõ <b>luna</b> kèm câu hỏi là Luna trả lời, mọi người đều thấy.</li>
 <li><b>Nhật ký:</b> mỗi ngày một bài kèm ảnh, xem theo lịch tháng, không thể sửa đổi khi kết thúc ngày, đây là mục riêng tư nên Uid được cấp quyền (diaryAccess) mới vào xem được.</li>
 <li><b>Bản đồ:</b> chia sẻ vị trí thật với nhau, chỉ đường, hẹn gặp, ghim ảnh lên bản đồ.</li>
 <li><b>Góc học HSK:</b> học từ vựng tiếng Trung bằng flashcard, nghe phát âm, làm trắc nghiệm và đồng bộ tiến độ theo tài khoản Amino.</li>
@@ -474,42 +474,7 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
     <textarea id="diaryText" maxlength="10000" placeholder="Chia sẻ hôm nay của cậu thế nào nhé 💜"></textarea>
     <small id="diarySaveStatus" aria-live="polite">Nhật ký tự động lưu.</small>
     <button id="diaryDelete" type="button" hidden>Xóa nhật ký</button>
-/* ===== NHẬP TIN NHẮN BẰNG GIỌNG NÓI ===== */
 
-(function(){
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const attach=document.getElementById("chatAttach"),input=document.getElementById("message");
-if(!attach||!input)return;
-const btn=document.createElement("button");
-btn.type="button";btn.id="chatMic";btn.textContent="🎤";
-btn.title="Nói để nhập tin nhắn";btn.setAttribute("aria-label","Nhập bằng giọng nói");
-attach.after(btn);
-const st=document.createElement("style");
-st.textContent="#chatMic{border:0;background:transparent;font-size:20px;cursor:pointer;padding:0 6px}"+
-"#chatMic.rec{animation:micPulse 1s infinite;filter:drop-shadow(0 0 6px #e53935)}"+
-"@keyframes micPulse{50%{transform:scale(1.25)}}";
-document.head.appendChild(st);
-if(!SR){btn.style.opacity=".4";btn.onclick=()=>alert("Trình duyệt này chưa hỗ trợ nhập giọng nói. Dùng Chrome, Edge hoặc Safari nhé.");return;}
-let rec=null,base="";
-function stop(){if(rec){try{rec.stop();}catch(e){}}}
-btn.onclick=()=>{
-if(rec){stop();return;}
-rec=new SR();rec.lang="vi-VN";rec.interimResults=true;rec.continuous=false;
-base=input.value?input.value.trimEnd()+" ":"";
-rec.onstart=()=>btn.classList.add("rec");
-rec.onresult=e=>{
-let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
-input.value=(base+t).slice(0,input.maxLength>0?input.maxLength:1000);
-input.dispatchEvent(new Event("input",{bubbles:true}));
-};
-rec.onerror=e=>{
-const m={"not-allowed":"Cậu chưa cho phép dùng micro.","service-not-allowed":"Cậu chưa cho phép dùng micro.","no-speech":"Không nghe thấy gì cả.","audio-capture":"Không tìm thấy micro."};
-const s=document.getElementById("chatStatus");if(s)s.textContent=m[e.error]||("Lỗi giọng nói: "+e.error);
-};
-rec.onend=()=>{btn.classList.remove("rec");rec=null;input.focus();};
-try{rec.start();}catch(e){rec=null;}
-};
-})();
     <!-- ĐÃ CHUYỂN XUỐNG CUỐI TRANG -->
     <section id="diaryViews">
       <button id="diaryViewsToggle" type="button">👀 Ai đã xem nhật ký ngày này (0)</button>
@@ -4452,6 +4417,19 @@ if(f){e.preventDefault();loadChatImg(f);}
 const GPT_URL="https://autumn-mud-f851.nguyenvandinh-dhcn-2k3.workers.dev";
 const LUNA_MEMORY=15; /* số tin gần nhất gửi kèm cho Luna */
 let lunaBusy=false,lunaLast=0;const lunaHistory=[];
+/* Thông tin sống gửi kèm cho Luna: ai đang online + vài tin gần nhất trong phòng (Worker coi đây là dữ liệu, không phải lệnh) */
+function lunaContext(){
+try{
+const clean=t=>String(t||"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim();
+const online=Object.keys(presenceForMap||{}).filter(uidIsOnline).map(u=>clean(presenceForMap[u]&&presenceForMap[u].name)||"?").slice(0,20);
+const recent=[...messages.querySelectorAll(".message:not(.luna-wait):not(.luna-stolen)")].slice(-12).map(n=>{
+const sd=clean(n.querySelector(".sender")&&n.querySelector(".sender").textContent);
+const b=clean(n.querySelector(".message-body")&&n.querySelector(".message-body").textContent).slice(0,150);
+return sd+": "+b;
+});
+return {online,recent};
+}catch(e){return {online:[],recent:[]};}
+}
 async function askLuna(raw,image){
 if(lunaBusy||Date.now()-lunaLast<4000){$("chatStatus").textContent="Luna đang bận, cậu đợi xíu nhé 🦭";return;}
 lunaBusy=true;lunaLast=Date.now();
@@ -4467,7 +4445,7 @@ const entry={role:"user",content:image?[{type:"text",text:tag+(q==="Chào Luna!"
 lunaHistory.push(entry);
 while(lunaHistory.length>30)lunaHistory.shift();
 try{
-const res=await fetch(GPT_URL,{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({userName:who,messages:lunaHistory.slice(-LUNA_MEMORY)})});
+const res=await fetch(GPT_URL,{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({userName:who,context:lunaContext(),messages:lunaHistory.slice(-LUNA_MEMORY)})});
 if(!res.ok)throw new Error("HTTP "+res.status);
 const data=await res.json();
 const answer=String(data.text||"Luna chưa trả lời được, cậu thử lại nhé 😅").slice(0,1000);
@@ -6354,6 +6332,43 @@ document.addEventListener('click',e=>{if(!mp.hidden&&!e.target.closest('#menuPan
 c.addEventListener('click',close);
 m.addEventListener('click',e=>{if(e.target===m)close()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!m.hidden)close();else if(!mp.hidden)menu(false)});})();
+</script>
+<script>
+/* ===== NHẬP TIN NHẮN BẰNG GIỌNG NÓI ===== */
+(function(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const attach=document.getElementById("chatAttach"),input=document.getElementById("message");
+if(!attach||!input)return;
+const btn=document.createElement("button");
+btn.type="button";btn.id="chatMic";btn.textContent="🎤";
+btn.title="Nói để nhập tin nhắn";btn.setAttribute("aria-label","Nhập bằng giọng nói");
+attach.after(btn);
+const st=document.createElement("style");
+st.textContent="#chatMic{padding:0 12px;background:#fdecea;color:#b91c1c;border:1px solid #f5c2c0}"+
+"#chatMic.rec{background:#e53935;color:#fff;animation:micPulse 1s infinite}"+
+"@keyframes micPulse{50%{transform:scale(1.12)}}"+
+"@media(prefers-reduced-motion:reduce){#chatMic.rec{animation:none}}";
+document.head.appendChild(st);
+if(!SR){btn.style.opacity=".4";btn.onclick=()=>alert("Trình duyệt này chưa hỗ trợ nhập giọng nói. Dùng Chrome, Edge hoặc Safari nhé.");return;}
+let rec=null,base="";
+btn.onclick=()=>{
+if(rec){try{rec.stop();}catch(e){}return;}
+rec=new SR();rec.lang="vi-VN";rec.interimResults=true;rec.continuous=false;
+base=input.value?input.value.trimEnd()+" ":"";
+rec.onstart=()=>btn.classList.add("rec");
+rec.onresult=e=>{
+let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
+input.value=(base+t).slice(0,input.maxLength>0?input.maxLength:1000);
+input.dispatchEvent(new Event("input",{bubbles:true}));
+};
+rec.onerror=e=>{
+const m={"not-allowed":"Cậu chưa cho phép dùng micro.","service-not-allowed":"Cậu chưa cho phép dùng micro.","no-speech":"Không nghe thấy gì cả.","audio-capture":"Không tìm thấy micro."};
+const s=document.getElementById("chatStatus");if(s)s.textContent=m[e.error]||("Lỗi giọng nói: "+e.error);
+};
+rec.onend=()=>{btn.classList.remove("rec");rec=null;input.focus();};
+try{rec.start();}catch(e){rec=null;}
+};
+})();
 </script>
 </body>
 </html>
