@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amino</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c93673">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Amino">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://amino-c6032-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -316,6 +322,7 @@ html[data-theme="galaxy"] .uid-code code,html[data-theme="galaxy"] #uidMyUid{bac
 <button id="menuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu">☰</button>
 <div id="menuPanel" hidden>
 <button id="menuAbout" type="button">❓ Giới thiệu Amino</button>
+<button id="menuPush" type="button">🔔 Bật thông báo</button>
 <button id="menuFx" type="button" aria-expanded="false" aria-controls="fxList"><span>✨ Hiệu ứng</span><span id="fxArrow">▾</span></button>
 <div id="fxList" hidden></div>
 <button id="themeSwitch" type="button" aria-label="Đổi giao diện"></button>
@@ -4368,6 +4375,7 @@ uid:user.uid,name:"Thông báo hệ thống",
 text:displayName+" đã vào chat",createdAt:Date.now()
 });
 $("chatStatus").textContent="Đã kết nối.";
+pushRefreshIfGranted();
 }catch(error){
 console.error(error);
 $("status").textContent="Lỗi kết nối: "+(error.code||error.message);
@@ -4430,6 +4438,47 @@ return sd+": "+b;
 return {online,recent};
 }catch(e){return {online:[],recent:[]};}
 }
+/* ===== THÔNG BÁO ĐẨY (FCM): bật ở menu ☰, nhận được cả khi tắt màn hình hoặc đóng app ===== */
+const VAPID_KEY="DÁN_VAPID_PUBLIC_KEY_Ở_ĐÂY";
+function pushIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function pushIsStandalone(){return !!navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);}
+async function pushSha(str){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,32);}
+async function pushSaveToken(){
+if(!user||!db||!app)throw new Error("Chưa vào chat");
+if(VAPID_KEY.startsWith("DÁN"))throw new Error("Chưa dán VAPID key vào code");
+const reg=await navigator.serviceWorker.register("sw.js");
+await navigator.serviceWorker.ready;
+const {getMessaging,getToken}=await import("https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging.js");
+const token=await getToken(getMessaging(app),{vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+if(!token)throw new Error("Không lấy được token thông báo");
+const hash=await pushSha(token);
+await set(ref(db,"fcmTokens/"+user.uid+"/"+hash),{token,at:Date.now(),ua:(navigator.userAgent||"").slice(0,100)});
+}
+async function pushEnable(){
+try{
+if(!user||!db){alert("Cậu vào chat trước rồi bật thông báo nhé.");return;}
+if(!("serviceWorker" in navigator)||!("Notification" in window)||!("PushManager" in window)){
+alert(pushIsIOS()?"iPhone cần iOS 16.4 trở lên, và phải bấm Chia sẻ → Thêm vào Màn hình chính, rồi mở Amino từ icon đó.":"Trình duyệt này chưa hỗ trợ thông báo. Dùng Chrome hoặc Edge nhé.");return;}
+if(pushIsIOS()&&!pushIsStandalone()){alert("Trên iPhone: bấm nút Chia sẻ → Thêm vào Màn hình chính, rồi mở Amino từ icon trên màn hình chính và bật thông báo ở đó.");return;}
+const perm=await Notification.requestPermission();
+if(perm!=="granted"){alert("Cậu chưa cho phép thông báo. Vào Cài đặt của trình duyệt hoặc app để bật lại nhé.");return;}
+await pushSaveToken();
+alert("Đã bật thông báo 🔔 Có tin nhắn mới là Amino báo, kể cả khi tắt màn hình.");
+}catch(e){alert("Chưa bật được thông báo: "+(e&&e.message||e));}
+}
+/* Mỗi lần vào chat nếu đã cho phép thì làm mới token (token có thể đổi) */
+async function pushRefreshIfGranted(){
+try{if("Notification" in window&&Notification.permission==="granted"&&"serviceWorker" in navigator&&"PushManager" in window)await pushSaveToken();}catch(_){}
+}
+/* Báo Worker gửi push cho những người khác sau khi gửi tin */
+async function pushNotify(id){
+try{
+if(!user||!id)return;
+const idToken=await user.getIdToken();
+await fetch(GPT_URL.replace(/\/+$/,"")+"/notify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,idToken})});
+}catch(_){}
+}
+$("menuPush").addEventListener("click",pushEnable);
 /* ===== LUNA ĐIỀU KHIỂN WEB BẰNG LỆNH: Luna chèn [[lệnh:tham số]] cuối câu trả lời, web cắt lệnh ra khỏi tin và chạy trên máy người vừa hỏi ===== */
 const LUNA_ZONES={1:[20.5346923,20.5438896,105.8924159,105.8973698],2:[20.4590589,20.4594261,106.0199663,106.0202754]};
 let lunaZoneRect=null;
@@ -4516,7 +4565,9 @@ const answer=parsed.text||(parsed.cmds.length?"Xong rồi nè 🦭":"Luna chưa 
 entry.content=tag+(image?(q+" [kèm ảnh]"):q);
 lunaHistory.push({role:"assistant",content:answer});
 clearTimeout(killer);wait.remove();
-await set(push(ref(db,"publicChat/messages")),{uid:user.uid,name:"🦭 Luna",bot:"luna",text:answer,createdAt:Date.now()});
+const lunaRef=push(ref(db,"publicChat/messages"));
+await set(lunaRef,{uid:user.uid,name:"🦭 Luna",bot:"luna",text:answer,createdAt:Date.now()});
+pushNotify(lunaRef.key);
 $("chatStatus").textContent="Đã kết nối.";
 if(parsed.cmds.length)await lunaRunCommands(parsed.cmds);
 }catch(e){
@@ -5835,11 +5886,13 @@ const text=typed||"📷";
 const button=$("composer").querySelector('button[type="submit"]');
 button.disabled=true;
 try{
-const sending=set(push(ref(db,"publicChat/messages")),{
+const msgRef=push(ref(db,"publicChat/messages"));
+const sending=set(msgRef,{
 uid:user.uid,name:displayName,text,createdAt:Date.now(),...(image?{image}:{})
 });
 if(/(^|\s)@?luna\b/i.test(typed))askLuna(typed,image);
 await sending;
+pushNotify(msgRef.key);
 floatHearts();
 clearTimeout(typingWriteTimer);
 clearTimeout(typingClearTimer);
