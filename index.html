@@ -4439,7 +4439,7 @@ return {online,recent};
 }catch(e){return {online:[],recent:[]};}
 }
 /* ===== THÔNG BÁO ĐẨY (FCM): bật ở menu ☰, nhận được cả khi tắt màn hình hoặc đóng app ===== */
-const VAPID_KEY="DÁN_VAPID_PUBLIC_KEY_Ở_ĐÂY";
+const VAPID_KEY="BOQCJTQHatKQnDmWFJ2K_vrb6K6giXdtPQQAGTwb8VRoz_HPahdmqDWdPMIoy-kMT62BMC1h_OVq_JBBBc0ym8s";
 function pushIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
 function pushIsStandalone(){return !!navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);}
 async function pushSha(str){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,32);}
