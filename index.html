@@ -4560,7 +4560,7 @@ try{
 const res=await fetch(GPT_URL,{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({userName:who,context:lunaContext(),messages:lunaHistory.slice(-LUNA_MEMORY)})});
 if(!res.ok)throw new Error("HTTP "+res.status);
 const data=await res.json();
-const parsed=lunaParseCmds(String(data.text||"Luna chưa trả lời được, cậu thử lại nhé 😅").slice(0,1000));
+const parsed=lunaParseCmds(String(data.text||"Luna chưa trả lời được, cậu thử lại nhé 😅").slice(0,4000));
 const answer=parsed.text||(parsed.cmds.length?"Xong rồi nè 🦭":"Luna chưa trả lời được, cậu thử lại nhé 😅");
 entry.content=tag+(image?(q+" [kèm ảnh]"):q);
 lunaHistory.push({role:"assistant",content:answer});
@@ -4685,6 +4685,7 @@ cancelAutoRelogin();
 autoReloginTimer=setTimeout(()=>{
 autoReloginTimer=null;
 if(!document.hidden||!user)return;
+if(typeof lunaBusy!=="undefined"&&lunaBusy){scheduleAutoRelogin();return} /* Luna đang trả lời thì chờ */
 if(isListeningMusic()){heardMusicWhileHidden=true;scheduleAutoRelogin();return}
 if(heardMusicWhileHidden)heardMusicWhileHidden=false;
 if(typeof trk!=="undefined"&&trk.rec)return; /* đang ghi lộ trình thì không thoát */
@@ -4702,7 +4703,7 @@ cancelAutoRelogin();
 /* điện thoại có thể đóng băng timer khi ẩn tab, nên kiểm tra lại lúc quay về */
 const away=hiddenSince?Date.now()-hiddenSince:0;
 hiddenSince=0;
-if(user&&away>=AUTO_RELOGIN_MS&&!heardMusicWhileHidden&&!isListeningMusic()&&!(typeof trk!=="undefined"&&trk.rec))backToNameScreen();
+if(user&&away>=AUTO_RELOGIN_MS&&!(typeof lunaBusy!=="undefined"&&lunaBusy)&&!heardMusicWhileHidden&&!isListeningMusic()&&!(typeof trk!=="undefined"&&trk.rec))backToNameScreen();
 heardMusicWhileHidden=false;
 }
 });
