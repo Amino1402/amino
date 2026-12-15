@@ -4664,6 +4664,48 @@ if(notesTimer)notesFlush();
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)notesLeave()});
 window.addEventListener("pagehide",notesLeave);
+
+/* TỰ VỀ MÀN HÌNH NHẬP TÊN KHI ẨN TAB (trừ khi đang nghe nhạc) */
+const AUTO_RELOGIN_MS=30000; /* ẩn tab quá 30 giây thì quay lại màn nhập tên; đổi số này nếu muốn nhanh/chậm hơn */
+let autoReloginTimer=null,hiddenSince=0,heardMusicWhileHidden=false;
+function isListeningMusic(){
+try{
+if(!player||!playerReady||typeof player.getPlayerState!=="function")return false;
+const s=player.getPlayerState();
+return s===1||s===3; /* 1 = đang phát, 3 = đang tải đệm */
+}catch(_){return false}
+}
+function cancelAutoRelogin(){clearTimeout(autoReloginTimer);autoReloginTimer=null}
+function backToNameScreen(){
+cancelAutoRelogin();
+location.reload(); /* tải lại trang: tự ngắt kết nối online, hiện lại màn nhập tên */
+}
+function scheduleAutoRelogin(){
+cancelAutoRelogin();
+autoReloginTimer=setTimeout(()=>{
+autoReloginTimer=null;
+if(!document.hidden||!user)return;
+if(isListeningMusic()){heardMusicWhileHidden=true;scheduleAutoRelogin();return}
+if(heardMusicWhileHidden)heardMusicWhileHidden=false;
+if(typeof trk!=="undefined"&&trk.rec)return; /* đang ghi lộ trình thì không thoát */
+backToNameScreen();
+},AUTO_RELOGIN_MS);
+}
+document.addEventListener("visibilitychange",()=>{
+if(document.hidden){
+if(!user)return;
+hiddenSince=Date.now();
+heardMusicWhileHidden=isListeningMusic();
+scheduleAutoRelogin();
+}else{
+cancelAutoRelogin();
+/* điện thoại có thể đóng băng timer khi ẩn tab, nên kiểm tra lại lúc quay về */
+const away=hiddenSince?Date.now()-hiddenSince:0;
+hiddenSince=0;
+if(user&&away>=AUTO_RELOGIN_MS&&!heardMusicWhileHidden&&!isListeningMusic()&&!(typeof trk!=="undefined"&&trk.rec))backToNameScreen();
+heardMusicWhileHidden=false;
+}
+});
 $("notesBack").addEventListener("click",async()=>{
 await notesFlush();
 notesCurrent=null;
