@@ -115,8 +115,8 @@ html[data-theme="galaxy"] :is(#syncStatus,#typingIndicator){color:var(--gx-hi)}
 </style>
 
 <script>
-(function(){var K='aminoTheme',d=document,r=d.documentElement,O=['rabbit','winter','galaxy'];
-var N={rabbit:'Thỏ',winter:'Đông',galaxy:'Thiên hà'},I={rabbit:'\uD83D\uDC30',winter:'\u2744\uFE0F',galaxy:'\uD83C\uDF0C'},C={rabbit:'#ffd9e8',winter:'#f1f3f8',galaxy:'#0a0a26'};
+(function(){var K='aminoTheme',d=document,r=d.documentElement,O=['rabbit','winter','galaxy','christmas'];
+var N={rabbit:'Thỏ',winter:'Đông',galaxy:'Thiên hà',christmas:'Giáng sinh'},I={rabbit:'\uD83D\uDC30',winter:'\u2744\uFE0F',galaxy:'\uD83C\uDF0C',christmas:'\uD83C\uDF84'},C={rabbit:'#ffd9e8',winter:'#f1f3f8',galaxy:'#0a0a26',christmas:'#0b2b1a'};
 function nx(t){return O[(O.indexOf(t)+1)%O.length]}
 function set(t,save){var h=d.getElementById('rabbitTheme');
 if(!h)return;
@@ -4530,8 +4530,8 @@ else{openMapPage();setTimeout(()=>{const i=$("mapSearchInput"),f=$("mapSearchFor
 }
 else if(n==="open"){if(v==="profile"){openUidPage();setTimeout(()=>{if(diaryAccessAllowed&&user)uidSelect(user.uid);},500);}else{const id={diary:"diaryToggle",photo:"photoToggle",map:"mapToggle",hsk:"hskToggle",weather:"aminoWx",about:"menuAbout"}[v];if(id&&$(id))$(id).click();}}
 else if(n==="theme"){
-const O=["rabbit","winter","galaxy"],b=$("themeSwitch");
-if(O.includes(v)&&b){for(let i=0;i<3&&document.documentElement.getAttribute("data-theme")!==v;i++)b.click();}
+const O=["rabbit","winter","galaxy","christmas"],b=$("themeSwitch");
+if(O.includes(v)&&b){for(let i=0;i<4&&document.documentElement.getAttribute("data-theme")!==v;i++)b.click();}
 }
 else if(n==="fx"){
 const p=v.split(":"),idx={snow:0,leaves:1,sakura:2,galaxy:3}[p[0]];
@@ -4707,6 +4707,130 @@ if(user&&away>=AUTO_RELOGIN_MS&&!(typeof lunaBusy!=="undefined"&&lunaBusy)&&!hea
 heardMusicWhileHidden=false;
 }
 });
+
+/* ===== SỰ KIỆN GIÁNG SINH 2026 (1/12 → 31/12): đèn nhấp nháy, đếm ngược, hộp quà mỗi ngày ===== */
+(function(){
+const Y=2026,KEY="aminoXmas"+Y;
+const WISHES=[
+"Chúc cậu một mùa Giáng sinh ấm áp, đủ đầy tiếng cười.",
+"Mong mọi điều cậu ước đêm nay đều nhẹ nhàng thành thật.",
+"Gói quà nhỏ này chứa một cái ôm thật chặt từ Amino.",
+"Chúc cậu luôn có người để cùng uống ly cacao nóng.",
+"Mong cậu ngủ ngon, mơ thấy tuyết và ông già Noel.",
+"Hôm nay cậu đã làm tốt lắm rồi, nghỉ một chút nhé.",
+"Chúc cậu mỗi ngày đều có một niềm vui nhỏ để nhớ.",
+"Giáng sinh này, mong cậu được yêu thương đúng cách.",
+"Gửi cậu một bông tuyết may mắn, giữ lấy nha.",
+"Chúc cậu bình yên, kể cả những ngày trời lạnh.",
+"Mong những điều buồn cứ tan như tuyết đầu mùa.",
+"Chúc cậu có thật nhiều bữa ăn ngon và bạn bè vui.",
+"Ánh đèn Noel sẽ soi sáng đường cậu đi, tin Amino đi.",
+"Chúc cậu khỏe mạnh, ít mệt, nhiều cười.",
+"Cậu xứng đáng với những điều tốt đẹp nhất mùa này.",
+"Mong cậu gặp đúng người, vào đúng khoảnh khắc.",
+"Chúc cậu một tuần lễ Noel ngập tràn ánh sáng.",
+"Có Amino ở đây, cậu không phải đón Giáng sinh một mình đâu.",
+"Chúc cậu luôn giữ được trái tim ấm như bếp lửa mùa đông.",
+"Mong năm mới đến thật dịu dàng với cậu.",
+"Gói quà này cất giữ một lời hứa: Amino luôn ở đây.",
+"Chúc cậu thật nhiều bất ngờ dễ thương trong tuần này.",
+"Cậu là món quà của ai đó, nhớ điều đó nhé.",
+"Chúc cậu Giáng sinh an lành, hạnh phúc dài lâu."
+];
+const GRAND="🎅 Quà đặc biệt đêm Noel: chúc cậu một mùa Giáng sinh thật ấm, thật vui, và luôn có Amino bên cạnh nha!";
+const pad=n=>String(n).padStart(2,"0");
+const dayKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const st=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(_){return{}}};
+const put=s=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(_){}};
+const inEvent=d=>d.getFullYear()===Y&&d.getMonth()===11;
+const daysLeft=d=>Math.round((new Date(Y,11,25)-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
+const wishFor=d=>(d.getDate()===24||d.getDate()===25)?GRAND:WISHES[(d.getDate()-1)%WISHES.length];
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+
+/* dây đèn (chỉ hiện ở giao diện Giáng sinh, CSS lo việc ẩn/hiện) */
+const lights=mk("div");lights.id="aminoXmasLights";lights.setAttribute("aria-hidden","true");
+const COLORS=["#ff4d57","#ffd27a","#4ade80","#60a5fa"];
+function buildLights(){
+lights.replaceChildren();
+const n=Math.ceil(innerWidth/34);
+for(let i=0;i<n;i++){
+const b=mk("span","xm-bulb");
+b.style.left=((i+.5)/n*100).toFixed(2)+"%";
+b.style.setProperty("--c",COLORS[i%COLORS.length]);
+b.style.setProperty("--d",(-(i%7)*.23).toFixed(2)+"s");
+lights.append(b);
+}}
+let lw=0;
+addEventListener("resize",()=>{if(Math.abs(innerWidth-lw)>40){lw=innerWidth;buildLights()}});
+lw=innerWidth;buildLights();
+document.body.append(lights);
+
+/* banner + nút hộp quà + thẻ chúc */
+const wrap=mk("div");wrap.id="xmasEvent";wrap.hidden=true;
+const banner=mk("div","", "");banner.id="xmasBanner";banner.setAttribute("role","button");banner.tabIndex=0;
+const gift=mk("button","","🎁");gift.id="xmasGiftBtn";gift.type="button";gift.setAttribute("aria-label","Mở hộp quà Giáng sinh");
+wrap.append(banner,gift);
+const ov=mk("div");ov.id="xmasOverlay";ov.hidden=true;
+const card=mk("div");card.id="xmasCard";card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");
+ov.append(card);
+document.body.append(wrap,ov);
+
+function confetti(){
+if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+const E=["🎉","⭐","❄️","🎄","🎁","✨"];
+for(let i=0;i<30;i++){
+const c=mk("span","xm-confetti",E[i%E.length]);
+c.style.left=(Math.random()*100)+"vw";
+c.style.setProperty("--t",(1.8+Math.random()*1.6).toFixed(2)+"s");
+c.style.setProperty("--dx",(-60+Math.random()*120).toFixed(0)+"px");
+c.style.fontSize=(16+Math.random()*14).toFixed(0)+"px";
+document.body.append(c);
+setTimeout(()=>c.remove(),3800);
+}}
+function close(){ov.hidden=true}
+function openGift(){
+const now=new Date(),s=st();s.opened=s.opened||{};
+const k=dayKey(now),first=!s.opened[k];
+if(first){s.opened[k]=1;put(s)}
+const total=Object.keys(s.opened).length;
+card.replaceChildren();
+card.append(mk("div","xm-box",first?"🎁":"🎄"));
+card.append(mk("h3","",first?"Hộp quà hôm nay của cậu!":"Hôm nay cậu mở quà rồi nè"));
+card.append(mk("div","xm-wish",wishFor(now)));
+card.append(mk("div","xm-meta",(first?"":"Mai quay lại mở tiếp nhé. ")+"Đã mở "+total+" hộp quà mùa Giáng sinh này"));
+const act=mk("div","xm-actions");
+if(document.documentElement.getAttribute("data-theme")!=="christmas"){
+const th=mk("button","","🎄 Bật giao diện Giáng sinh");th.type="button";
+th.addEventListener("click",()=>{const b=document.getElementById("themeSwitch");for(let i=0;i<4&&b&&document.documentElement.getAttribute("data-theme")!=="christmas";i++)b.click();close()});
+act.append(th);
+}
+const cl=mk("button","","Đóng");cl.type="button";cl.addEventListener("click",close);
+act.append(cl);card.append(act);
+ov.hidden=false;
+if(first)confetti();
+refresh();
+}
+gift.addEventListener("click",openGift);
+banner.addEventListener("click",openGift);
+banner.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openGift()}});
+ov.addEventListener("click",e=>{if(e.target===ov)close()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!ov.hidden)close()});
+
+const PAGES=["mapPage","diaryPage","hskPage","notesPage","uidPage"];
+function pageOpen(){return PAGES.some(id=>{const el=document.getElementById(id);return el&&el.offsetParent!==null})}
+function refresh(){
+const now=new Date();
+const on=inEvent(now)&&typeof user!=="undefined"&&!!user&&!pageOpen();
+wrap.hidden=!on;
+if(!on){return}
+const n=daysLeft(now);
+banner.textContent=n>1?"🎄 Còn "+n+" ngày nữa là Giáng sinh":n===1?"🎅 Mai là Giáng sinh rồi!":n===0?"🎁 Giáng sinh vui vẻ nha!":"✨ Giáng sinh & năm mới vui vẻ!";
+const s=st();
+gift.classList.toggle("new",!(s.opened&&s.opened[dayKey(now)]));
+}
+refresh();
+setInterval(refresh,1500);
+})();
 $("notesBack").addEventListener("click",async()=>{
 await notesFlush();
 notesCurrent=null;
@@ -6053,6 +6177,90 @@ button.textContent="Tìm";
 </script>
 
 <!-- Hiệu ứng mùa đông toàn ứng dụng; độc lập với các chức năng hiện có -->
+<style id="christmasTheme">/* ===== THEME GIÁNG SINH (nhân bản từ Thiên Hà, đổi sang xanh thông / đỏ / vàng) ===== */
+html[data-theme="christmas"] .hsk-extra-panel{background:var(--gx-card);border-color:var(--gx-edge)}
+html[data-theme="christmas"] .hsk-sentence-zh{color:var(--gx-hi)}
+html[data-theme="christmas"] .hsk-related-word{background:var(--gx-panel);color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="christmas"] .hsk-library-tools input,html[data-theme="christmas"] .hsk-library-tools select,html[data-theme="christmas"] .hsk-word-item{background:var(--gx-card);color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="christmas"]{color-scheme:dark;--t0:#f4717c;--t1:#20603e;--t2:#185032;--t3:#ffe07b;--t4:#3d8f63;--t5:#16462c;--t6:#2f7a52;--t7:#1f603d;--t8:#2d7850;--t9:#d85863;--t10:#226642;--t11:#0f3a23;--t12:#ffd27a;--t13:#0d331f;--t14:#226642;--t15:#2f7c53;--t16:#f5df98;--gx-ink:#fffae9;--gx-dim:#d6caa4;--gx-hi:#fff2c9;--gx-edge:rgba(255,238,181,.55);--gx-panel:rgba(9,38,23,.86);--gx-card:rgba(22,76,47,.72);--gx-glow:rgba(255,224,123,.45)}
+html[data-theme="christmas"] *{scrollbar-color:#d85863 #0d2c1b}
+html[data-theme="christmas"] body{color:var(--gx-ink);min-height:100vh;background:radial-gradient(ellipse 80% 60% at 12% 8%,rgba(210,64,76,.40),transparent 62%),radial-gradient(ellipse 70% 55% at 88% 28%,rgba(196,52,64,.32),transparent 62%),radial-gradient(ellipse 90% 60% at 50% 108%,rgba(178,54,64,.36),transparent 62%),linear-gradient(180deg,#041a0e 0%,#092a18 48%,#0a331d 100%);background-attachment:fixed}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage){position:relative;background:var(--gx-panel);color:var(--gx-ink);border:1px solid var(--gx-edge);border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.04),0 0 22px var(--gx-glow),inset 0 0 26px rgba(243,112,123,.10);animation:xmEdge 5s ease-in-out infinite}
+@keyframes xmEdge{0%,100%{border-color:rgba(255,238,181,.40);box-shadow:0 0 0 1px rgba(255,255,255,.04),0 0 16px rgba(255,224,123,.30),inset 0 0 26px rgba(243,112,123,.08)}50%{border-color:rgba(255,250,232,.95);box-shadow:0 0 0 1px rgba(255,255,255,.10),0 0 30px rgba(255,228,140,.62),inset 0 0 30px rgba(244,121,131,.16)}}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage)::before{content:"\2744";position:absolute;top:-10px;right:20px;color:#ffffff;font-size:19px;line-height:1;text-shadow:0 0 6px #ffffff,0 0 14px #f5df98,0 0 24px #f36874;pointer-events:none;animation:xmSparkle 3.2s ease-in-out infinite}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage)::after{content:"\2605";position:absolute;bottom:-9px;left:24px;color:#ffffff;font-size:15px;line-height:1;text-shadow:0 0 6px #ffffff,0 0 14px #f5df98;pointer-events:none;animation:xmSparkle 4.1s ease-in-out 1.2s infinite}
+@keyframes xmSparkle{0%,100%{opacity:.35;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
+html[data-theme="christmas"] :is(input,textarea){background:rgba(6,32,18,.92);color:var(--gx-ink);border:1px solid rgba(255,238,181,.5);border-radius:10px}
+html[data-theme="christmas"] :is(input,textarea):focus{outline:none;border-color:#fff2c9;box-shadow:0 0 0 3px rgba(255,224,123,.35),0 0 14px rgba(255,233,160,.5)}
+html[data-theme="christmas"] ::placeholder{color:#bd8085}
+:where(html[data-theme="christmas"]) button{background:linear-gradient(180deg,#f36874,#c4303c);color:#ffffff;border:1px solid rgba(255,243,205,.45);box-shadow:0 0 12px rgba(243,104,116,.45)}
+html[data-theme="christmas"] button:focus-visible{outline:2px solid #ffffff;outline-offset:2px}
+html[data-theme="christmas"] #musicError{color:#ff9aa8}
+html[data-theme="christmas"] :where(.sender,.online-heading,.music-heading,#typingIndicator,#syncStatus,.diary-page-title){color:var(--gx-hi)}
+html[data-theme="christmas"] .typing-draft{color:var(--gx-ink)}
+html[data-theme="christmas"] #messages{border:1px solid var(--gx-edge);border-radius:12px;background-image:linear-gradient(rgba(5,28,16,.62),rgba(5,28,16,.62)),url("./chat-bg.jpg");box-shadow:inset 0 0 20px rgba(243,112,123,.18)}
+html[data-theme="christmas"] .message{background:rgba(19,68,42,.80);color:var(--gx-ink);border:1px solid rgba(255,238,181,.5);border-left:4px solid #ffe08a;box-shadow:0 0 10px rgba(255,226,130,.25)}
+html[data-theme="christmas"] .system-message{background:rgba(50,150,97,.50);color:var(--gx-hi);border:1px solid rgba(255,238,181,.35)}
+html[data-theme="christmas"] :is(#onlinePanel,#musicPanel,#diaryToggle,#photoToggle,#mapToggle,#diaryGate,#diaryViews,#diaryViewsToggle,#routeToolbar,#mapMeetingPanel,#mapPhotoToolbar,#mapPhotoSection,#mapPhotoDialog,#mapMeetingHistorySection,#diaryPrivateUid,#diaryDeniedDetails,#aminoWeatherCard,#aboutCard){background:var(--gx-card);color:var(--gx-ink);border:1px solid var(--gx-edge);box-shadow:0 0 14px rgba(255,224,123,.28)}
+html[data-theme="christmas"] :is(#mapPhotoSection h3,#mapPhotoDialog h3,#mapPhotoStatus){color:var(--gx-hi)}
+html[data-theme="christmas"] .wx-tabs button:not(.active){background:#21603e;color:var(--gx-hi);box-shadow:none}
+html[data-theme="christmas"] .amino-toast{background:rgba(15,58,35,.86);border-color:var(--gx-edge);color:var(--gx-ink)}
+html[data-theme="christmas"] .amino-toast-copy strong{color:var(--gx-hi)}
+html[data-theme="christmas"] #menuBtn{background:rgba(8,34,20,.92);color:var(--gx-hi);border:1px solid var(--gx-edge);box-shadow:0 0 12px rgba(255,224,123,.5)}
+html[data-theme="christmas"] #menuPanel{background:rgba(9,38,23,.95);border:1px solid var(--gx-edge);box-shadow:0 0 22px rgba(255,224,123,.45)}
+html[data-theme="christmas"] #menuPanel button{background:rgba(30,100,63,.70);color:var(--gx-ink);box-shadow:none}
+html[data-theme="christmas"] #menuPanel button.fx-row{background:rgba(12,46,28,.92);border:1px solid rgba(255,238,181,.35)}
+html[data-theme="christmas"] .fx-state{background:#21603e;color:#eee0b4}
+html[data-theme="christmas"] #aboutCard li{background:rgba(30,100,63,.55);color:var(--gx-ink)}
+html[data-theme="christmas"] #aboutCard code{background:#092215;color:#ffe08a}
+html[data-theme="christmas"] :is(#status,#chatStatus,#onlineEmpty,#diarySaveStatus,#mapMembersSummary,#mapMeetingSummary,#wxUpdated){color:var(--gx-dim)}
+html[data-theme="christmas"] :is(#syncStatus,#typingIndicator){color:var(--gx-hi)}
+html[data-theme="christmas"] #hskPage,html[data-theme="christmas"] #notesPage{background:var(--gx-panel);color:var(--gx-ink);border:1px solid var(--gx-edge);box-shadow:0 0 22px var(--gx-glow),inset 0 0 26px rgba(243,112,123,.10)}
+html[data-theme="christmas"] .hsk-progress-card,html[data-theme="christmas"] .hsk-word-card,html[data-theme="christmas"] .hsk-quiz-options button{background:var(--gx-card);color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="christmas"] .hsk-heading h2,html[data-theme="christmas"] .hsk-word-character,html[data-theme="christmas"] .hsk-word-meaning,html[data-theme="christmas"] .hsk-quiz-word{color:var(--gx-hi)}
+html[data-theme="christmas"] .hsk-level-pill{background:#276e48;color:#fff7dd}
+html[data-theme="christmas"] #uidPage{background:var(--gx-panel);color:var(--gx-ink);border:1px solid var(--gx-edge);box-shadow:0 0 22px var(--gx-glow),inset 0 0 26px rgba(243,112,123,.10)}
+html[data-theme="christmas"] .uid-pick,html[data-theme="christmas"] .uid-box,html[data-theme="christmas"] .uid-sess,html[data-theme="christmas"] #uidGate{background:var(--gx-card);color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="christmas"] .uid-chip{background:#092215;color:var(--gx-ink);border-color:var(--gx-edge)}
+html[data-theme="christmas"] .uid-code code,html[data-theme="christmas"] #uidMyUid{background:#092215;color:#ffe08a}
+html[data-theme="christmas"] #messages .message.luna-stolen{background:rgba(120,20,35,.55)!important;color:#ffc9c9;border-color:#ff7b7b!important}
+html[data-theme="christmas"] #messages .message.luna-stolen .sender{color:#ffb4b4}
+/* ---- Giáng sinh: phần chỉnh tay ---- */
+html[data-theme="christmas"] body{background:radial-gradient(ellipse 80% 55% at 10% 6%,rgba(200,30,45,.30),transparent 62%),radial-gradient(ellipse 70% 55% at 90% 24%,rgba(20,140,70,.30),transparent 62%),radial-gradient(ellipse 90% 60% at 50% 108%,rgba(190,40,50,.28),transparent 62%),linear-gradient(180deg,#04160d 0%,#082a18 52%,#0d2012 100%);background-attachment:fixed}
+html[data-theme="christmas"] #messages{background-image:linear-gradient(rgba(4,22,13,.70),rgba(4,22,13,.70)),url("./chat-bg.jpg");border-color:rgba(255,215,120,.45)}
+:where(html[data-theme="christmas"]) button{background:linear-gradient(180deg,#e5484d,#a31621);color:#fff;border:1px solid rgba(255,225,150,.55);box-shadow:0 0 12px rgba(229,72,77,.45)}
+html[data-theme="christmas"] #menuPanel button,html[data-theme="christmas"] .wx-tabs button:not(.active){background:rgba(20,70,40,.75);color:#fff7e0}
+html[data-theme="christmas"] .message:nth-child(odd){border-left-color:#ff6b6b}
+html[data-theme="christmas"] .message:nth-child(even){border-left-color:#4ade80}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage){border-color:rgba(255,215,120,.55)}
+html[data-theme="christmas"] :is(.rb-mascot,.rb-peek,.rb-anchor){display:none!important}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage)::before{color:#fff;text-shadow:0 0 6px #fff,0 0 14px #ffd27a,0 0 24px #ff4d57}
+html[data-theme="christmas"] :is(#login,#chat,#diaryPage,#mapPage)::after{color:#ffd27a;text-shadow:0 0 8px #ffd27a,0 0 16px #ff4d57}
+#aminoXmasLights{position:fixed;left:0;right:0;top:0;height:26px;z-index:9997;pointer-events:none;display:none;overflow:hidden}
+html[data-theme="christmas"] #aminoXmasLights{display:block}
+#aminoXmasLights::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:24px;border-bottom:2px solid #123824;border-radius:0 0 50% 50%}
+.xm-bulb{position:absolute;top:5px;width:9px;height:13px;margin-left:-4px;border-radius:50%/60% 60% 40% 40%;background:var(--c);box-shadow:0 0 8px 2px var(--c);animation:xmBlink 1.6s ease-in-out var(--d) infinite alternate}
+@keyframes xmBlink{0%{opacity:.35;transform:scale(.85)}100%{opacity:1;transform:scale(1.05)}}
+#xmasEvent{position:fixed;left:10px;top:30px;z-index:10030;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 130px)}
+#xmasEvent[hidden]{display:none}
+#xmasBanner{cursor:pointer;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.25;color:#fff;background:linear-gradient(90deg,#b3202c,#176b3a);border:1px solid rgba(255,225,150,.7);box-shadow:0 2px 10px rgba(0,0,0,.28)}
+#xmasGiftBtn{position:relative;width:44px;height:44px;padding:0;border-radius:50%;font-size:22px;display:grid;place-items:center;background:linear-gradient(180deg,#e5484d,#a31621);border:2px solid #ffe08a;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#xmasGiftBtn.new{animation:xmWiggle 1.8s ease-in-out infinite}
+#xmasGiftBtn.new::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#ffe08a;border:2px solid #b3202c}
+@keyframes xmWiggle{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(-12deg)}76%{transform:rotate(10deg)}84%{transform:rotate(-8deg)}92%{transform:rotate(6deg)}}
+#xmasOverlay{position:fixed;inset:0;z-index:10060;display:grid;place-items:center;padding:16px;background:rgba(5,20,12,.62)}
+#xmasOverlay[hidden]{display:none}
+#xmasCard{position:relative;width:min(92vw,340px);padding:22px 18px 16px;border-radius:20px;text-align:center;color:#fff7e0;background:linear-gradient(160deg,#0f4a2a,#08301b);border:2px solid #ffe08a;box-shadow:0 0 28px rgba(255,200,90,.45),0 10px 30px rgba(0,0,0,.45)}
+#xmasCard h3{margin:0 0 8px;font-size:18px;color:#ffe08a}
+#xmasCard .xm-box{font-size:46px;line-height:1.1}
+#xmasCard .xm-wish{margin:10px 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.28);font-size:15px;line-height:1.5}
+#xmasCard .xm-meta{margin:6px 0 12px;font-size:12px;color:#cfe9d6}
+#xmasCard .xm-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#xmasCard button{background:linear-gradient(180deg,#e5484d,#a31621);color:#fff;border:1px solid rgba(255,225,150,.6);border-radius:999px;padding:7px 14px;font-size:13px}
+.xm-confetti{position:fixed;top:-30px;z-index:10070;pointer-events:none;font-size:22px;animation:xmFall var(--t) ease-in forwards}
+@keyframes xmFall{to{transform:translate3d(var(--dx),110vh,0) rotate(540deg);opacity:.85}}
+@media(prefers-reduced-motion:reduce){.xm-bulb,#xmasGiftBtn.new{animation:none}.xm-confetti{display:none}}
+</style>
 <div id="aminoWinterFrost" aria-hidden="true"></div>
 <div id="aminoWinterSnow" aria-hidden="true"></div>
 <div id="aminoAutumnLeaves" aria-hidden="true"></div>
