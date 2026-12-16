@@ -789,6 +789,7 @@ let player=null,playerReady=false;
 let currentVideoId="",latestMusicState=null;
 let applyingRemoteState=false,lastAppliedRevision=null;
 let presenceStarted=false,musicListenerStarted=false;
+let ghostMode=false; /* tên đăng nhập "1406": chế độ ẩn danh, không online, không ghi lịch sử */
 let typingListenerStarted=false;
 let typingWriteTimer=null,typingClearTimer=null,lastTypingText="";
 let applyingTimer=null;
@@ -4218,6 +4219,7 @@ $("status").textContent="Cậu nhập tên trước nhé.";
 return;
 }
 if(displayName==="1402"){displayName="";await openUidFromLogin();return;}
+ghostMode=(displayName==="1406");
 $("enter").disabled=true;
 $("status").textContent="Đang kết nối...";
 try{
@@ -4234,14 +4236,14 @@ $("chat").hidden=false;
 showAminoHostNotice();
 $("welcome").textContent="Xin chào, "+displayName+" 💜";
 if(window.YT?.Player)createPlayer();
-startPresence();
-uidRecordSelf();
-startPetWorld();
+if(!ghostMode)startPresence();
+if(!ghostMode)uidRecordSelf();
+if(!ghostMode)startPetWorld();
 startSystemMessageCleanup();
 setupMapControls();
 setupHskControls();
 startMapListeners();
-startTypingSync();
+if(!ghostMode)startTypingSync();
 startMusicSync();
 startDiary();
 const CHAT_PAGE=15;
@@ -4370,12 +4372,14 @@ olderBtn.hidden=!hasMore;
 };
 olderBtn.addEventListener("click",loadOlder);
 messages.addEventListener("scroll",()=>{if(messages.scrollTop<60)loadOlder()},{passive:true});
+if(!ghostMode){
 await set(push(ref(db,"publicChat/messages")),{
 uid:user.uid,name:"Thông báo hệ thống",
 text:displayName+" đã vào chat",createdAt:Date.now()
 });
-$("chatStatus").textContent="Đã kết nối.";
-pushRefreshIfGranted();
+}
+$("chatStatus").textContent=ghostMode?"Đã kết nối (chế độ ẩn danh, không ai thấy cậu online).":"Đã kết nối.";
+if(!ghostMode)pushRefreshIfGranted();
 }catch(error){
 console.error(error);
 $("status").textContent="Lỗi kết nối: "+(error.code||error.message);
@@ -4715,26 +4719,29 @@ const WISHES=[
 "Chúc cậu một mùa Giáng sinh ấm áp, đủ đầy tiếng cười.",
 "Mong mọi điều cậu ước đêm nay đều nhẹ nhàng thành thật.",
 "Gói quà nhỏ này chứa một cái ôm thật chặt từ Amino.",
+"Chúc cậu luôn có người để cùng uống ly cacao nóng.",
 "Mong cậu ngủ ngon, mơ thấy tuyết và ông già Noel.",
 "Hôm nay cậu đã làm tốt lắm rồi, nghỉ một chút nhé.",
 "Chúc cậu mỗi ngày đều có một niềm vui nhỏ để nhớ.",
+"Giáng sinh này, mong cậu được yêu thương đúng cách.",
 "Gửi cậu một bông tuyết may mắn, giữ lấy nha.",
 "Chúc cậu bình yên, kể cả những ngày trời lạnh.",
 "Mong những điều buồn cứ tan như tuyết đầu mùa.",
+"Chúc cậu có thật nhiều bữa ăn ngon và bạn bè vui.",
 "Ánh đèn Noel sẽ soi sáng đường cậu đi, tin Amino đi.",
 "Chúc cậu khỏe mạnh, ít mệt, nhiều cười.",
 "Cậu xứng đáng với những điều tốt đẹp nhất mùa này.",
-
+"Mong cậu gặp đúng người, vào đúng khoảnh khắc.",
 "Chúc cậu một tuần lễ Noel ngập tràn ánh sáng.",
 "Có Amino ở đây, cậu không phải đón Giáng sinh một mình đâu.",
 "Chúc cậu luôn giữ được trái tim ấm như bếp lửa mùa đông.",
 "Mong năm mới đến thật dịu dàng với cậu.",
 "Gói quà này cất giữ một lời hứa: Amino luôn ở đây.",
 "Chúc cậu thật nhiều bất ngờ dễ thương trong tuần này.",
-"Cậu là món quà của ai đó,  đnhớiều đó nhé.",
+"Cậu là món quà của ai đó, nhớ điều đó nhé.",
 "Chúc cậu Giáng sinh an lành, hạnh phúc dài lâu."
 ];
-const GRAND="🎅 Quà đặc biệt đêm Noel: chúc cậu một mùa Giáng sinh thật ấm, thật vui nha!";
+const GRAND="🎅 Quà đặc biệt đêm Noel: chúc cậu một mùa Giáng sinh thật ấm, thật vui, và luôn có Amino bên cạnh nha!";
 const pad=n=>String(n).padStart(2,"0");
 const dayKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const st=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(_){return{}}};
