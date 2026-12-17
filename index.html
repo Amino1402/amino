@@ -5614,7 +5614,7 @@ $("petLayer").append(c);return c;
 }
 function rbEat(p,c){
 if(c)c.remove();
-rbFlash(p,"rb-chew",2000);petPop(p.uid,"💖",3);petSay(p.uid,rbPick(RB_LINES.feed),3000);
+rbFlash(p,"rb-chew",2000);petSay(p.uid,rbPick(RB_LINES.feed),3000);
 }
 function rbSleep(p){
 rbHold(p,10500);p.el.classList.add("rb-nap");petSay(p.uid,"Zzz... em ngủ đây 🌙",2500);
@@ -5643,7 +5643,7 @@ setTimeout(()=>rbEat(p,c),dur*1000+150);
 setTimeout(()=>{if(document.body.classList.contains("rb-aim"))document.addEventListener("click",off,true);},0);
 }
 function rbAct(p,uid,a){
-if(a==="pet"){rbHold(p,3000);rbFlash(p,"rb-happy",2000);petPop(uid,"💖",4);petSay(uid,rbPick(RB_LINES.pet),3200);}
+if(a==="pet"){rbHold(p,3000);rbFlash(p,"rb-happy",2000);petSay(uid,rbPick(RB_LINES.pet),3200);}
 else if(a==="feed"){rbHold(p,3000);const c=rbCarrot(p,p.x);setTimeout(()=>rbEat(p,c),700);}
 else if(a==="throw")rbThrow(p);
 else if(a==="nap")rbSleep(p);
