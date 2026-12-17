@@ -605,19 +605,9 @@ html[data-theme="rabbit"] #uidPage h2,html[data-theme="rabbit"] #uidPage h4,html
 .tm-bar{height:10px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}
 .tm-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--t3),var(--t0));border-radius:99px;transition:width .6s}
 .tm-sub{margin-top:8px;font-size:12px;opacity:.85}
-#timerSearch{width:100%;box-sizing:border-box;margin:6px 0 8px;padding:9px 12px;border:1px solid rgba(127,127,127,.35);border-radius:12px}
-#timerList{display:grid;gap:8px}
-.tm-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(127,127,127,.3);border-radius:12px;cursor:pointer}
-.tm-row.on{border-color:var(--t0);background:rgba(127,127,127,.12)}
-.tm-row input{width:20px;height:20px;flex:0 0 20px}
-.tm-row .tm-info{flex:1;min-width:0}
-.tm-row .tm-info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm-row small{display:block;opacity:.65;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm-time{font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--t0);white-space:nowrap}
 html[data-theme="rabbit"] #timerPage{background:#fff7fb;border:3px solid #ffb8d4;border-radius:26px;box-shadow:0 7px 0 #ffc0d9,0 18px 30px rgba(201,54,115,.14)}
 html[data-theme="rabbit"] #timerPage h2,html[data-theme="rabbit"] #timerPage h4{color:#c93673}
 html[data-theme="christmas"] #timerPage{background:var(--gx-panel);color:var(--gx-ink);border:1px solid var(--gx-edge);box-shadow:0 0 22px var(--gx-glow),inset 0 0 26px rgba(243,112,123,.10)}
-html[data-theme="christmas"] .tm-big,html[data-theme="christmas"] .tm-time{color:var(--gx-ink)}
 </style>
 <section id="timerPage" hidden>
   <button id="timerBack" type="button" aria-label="Quay lại phòng chat" title="Quay lại phòng chat">←</button>
@@ -633,10 +623,6 @@ html[data-theme="christmas"] .tm-big,html[data-theme="christmas"] .tm-time{color
       <div class="tm-bar"><i id="timerBar"></i></div>
       <div id="timerUsed" class="tm-sub"></div>
     </div>
-    <h4>📱 Các UID được tính giờ</h4>
-    <p class="uid-hint">Tick vào các UID (thiết bị) của bạn. Chỉ thời gian ở mục 📅 Nhật ký của các UID đã tick mới được cộng dồn vào tổng 165 tiếng. Lựa chọn lưu trên Firebase nên thiết bị nào cũng thấy giống nhau.</p>
-    <input id="timerSearch" type="search" placeholder="🔍 Tìm theo tên hoặc UID..." autocomplete="off">
-    <div id="timerList"></div>
   </div>
 </section>
 <section id="hskPage" hidden>
@@ -5167,7 +5153,7 @@ setTimeout(()=>{$("uidCopyMine").textContent="Copy UID"},1600);
 });
 /* ===== 1303: BỘ ĐẾM NHẬT KÝ - cộng dồn giờ ở mục Nhật ký (uidSessions/<uid>/<phiên>/sections/diary) của các UID được tick, tổng hạn mức 165 giờ. Danh sách UID tick lưu ở Firebase: diaryTimer/<uid>=true ===== */
 const TIMER_LIMIT_H=165;
-let timerSel={},timerSessData={},timerSessUnsubs={},timerProfiles={},timerLive=[],timerTick=null,timerLastAccess=null;
+let timerSel={},timerSessData={},timerSessUnsubs={},timerLive=[],timerTick=null,timerLastAccess=null;
 function timerDiarySec(uid){
 let sum=0,own=0;
 for(const [sid,x] of Object.entries(timerSessData[uid]||{})){
@@ -5188,39 +5174,6 @@ $("timerLeft").textContent=left>=0?timerFmt(left):"Đã hết "+TIMER_LIMIT_H+" 
 $("timerLeft").classList.toggle("over",left<0);
 $("timerBar").style.width=Math.min(100,total/limit*100).toFixed(2)+"%";
 $("timerUsed").textContent="Đã dùng "+timerFmt(total)+" / "+TIMER_LIMIT_H+" giờ ("+(total/limit*100).toFixed(1)+"%) · "+uids.length+" UID được tính";
-document.querySelectorAll("#timerList .tm-time").forEach(el=>{const u=el.dataset.uid;el.textContent=timerSel[u]===true?timerFmt(timerDiarySec(u)):"";});
-}
-function timerRenderList(){
-const list=$("timerList");if(!list)return;
-const q=($("timerSearch").value||"").trim().toLocaleLowerCase();
-const ids=new Set([...Object.keys(timerProfiles||{}),...Object.keys(timerSel||{})]);
-const rows=[];
-for(const uid of ids){
-const p=timerProfiles[uid]||{};
-const name=p.name||presenceForMap?.[uid]?.name||"Chưa rõ tên";
-if(q&&!(name+" "+uid+" "+(p.nameLog||"")).toLocaleLowerCase().includes(q))continue;
-rows.push({uid,p,name,on:timerSel[uid]===true});
-}
-rows.sort((a,b)=>Number(b.on)-Number(a.on)||(Number(b.p.lastSeen)||0)-(Number(a.p.lastSeen)||0));
-list.replaceChildren();
-if(!rows.length){const e=document.createElement("div");e.className="notes-empty";e.textContent="Chưa có UID nào.";list.append(e);return;}
-for(const r of rows){
-const lab=document.createElement("label");lab.className="tm-row"+(r.on?" on":"");
-const cb=document.createElement("input");cb.type="checkbox";cb.checked=r.on;
-const info=document.createElement("span");info.className="tm-info";
-const nm=document.createElement("b");nm.textContent=r.name+(r.uid===user?.uid?" (máy này)":"");
-const sub=document.createElement("small");
-sub.textContent=(r.p.model?r.p.model+" · ":"")+(uidIsOnline(r.uid)?"đang online":"vào lần cuối "+uidFmt(r.p.lastSeen))+" · "+r.uid.slice(0,8)+"…";
-info.append(nm,sub);
-const tm=document.createElement("span");tm.className="tm-time";tm.dataset.uid=r.uid;
-lab.append(cb,info,tm);
-cb.addEventListener("change",async()=>{
-try{await set(ref(db,"diaryTimer/"+r.uid),cb.checked?true:null);$("timerStatus").textContent="";}
-catch(error){cb.checked=!cb.checked;$("timerStatus").textContent="Không lưu được lựa chọn: "+(error.message||error)+" (kiểm tra Firebase Rules: diaryTimer).";}
-});
-list.append(lab);
-}
-timerTickRender();
 }
 function timerSyncSessions(){
 const want=new Set(timerSelected());
@@ -5235,11 +5188,8 @@ $("timerStatus").textContent="Không đọc được giờ của "+uid.slice(0,8
 function timerStartLive(){
 if(timerLive.length)return;
 $("timerStatus").textContent="";
-timerLive.push(onValue(ref(db,"diaryTimer"),snap=>{timerSel=snap.val()||{};timerSyncSessions();timerRenderList();},error=>{
+timerLive.push(onValue(ref(db,"diaryTimer"),snap=>{timerSel=snap.val()||{};timerSyncSessions();$("timerStatus").textContent=timerSelected().length?"":"Chưa có UID nào được tính giờ. Thêm vào Firebase: diaryTimer / <UID> = true.";timerTickRender();},error=>{
 $("timerStatus").textContent="Không đọc được danh sách UID tính giờ: "+(error.message||error)+" (thêm node diaryTimer vào Firebase Rules).";
-}));
-timerLive.push(onValue(ref(db,"uidProfiles"),snap=>{timerProfiles=snap.val()||{};timerRenderList();},error=>{
-$("timerStatus").textContent="Không đọc được hồ sơ UID: "+(error.message||error);
 }));
 }
 function timerStopLive(){
@@ -5267,7 +5217,6 @@ $("timerPage").hidden=true;$("chat").hidden=false;
 window.scrollTo({top:0,behavior:"auto"});
 }
 $("timerBack").addEventListener("click",closeTimerPage);
-$("timerSearch").addEventListener("input",timerRenderList);
 /* ===== PET: hiện pet của mọi người; gõ 1409 = pet hóng chuyện; Luna có nhà băng riêng (xem phần NHÀ BĂNG CỦA LUNA) ===== */
 const PET_KEYS=["rabbit","seal"];
 const PET_TYPES={rabbit:{label:"Thỏ",name:"Usagi",trait:"Nhảy chân sáo, mê cà rốt",w:76},seal:{label:"Hải cẩu",name:"Luna",trait:"Tròn xoe, chậm rãi, siêu hiền",w:78}};
