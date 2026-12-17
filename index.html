@@ -72,7 +72,7 @@ var m=d.querySelector('meta[name=theme-color]');if(m)m.content=C[t];
 var s=d.getElementById('themeSwitch');
 if(s){var n=nx(t);s.textContent=I[n]+' Giao diện '+N[n];var l='Chuyển sang giao diện '+N[n];s.title=l;s.setAttribute('aria-label',l);}
 if(save){try{localStorage.setItem(K,t)}catch(e){}}}
-var t='night';try{t=localStorage.getItem(K)||t}catch(e){}
+var t='night';try{if(localStorage.getItem('aminoThemeV')!=='2'){localStorage.setItem('aminoThemeV','2');localStorage.setItem(K,'night');}t=localStorage.getItem(K)||t}catch(e){}
 if(O.indexOf(t)<0)t='night';
 set(t,false);
 d.addEventListener('DOMContentLoaded',function(){set(r.getAttribute('data-theme')||'night',false)});
