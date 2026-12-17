@@ -62,7 +62,7 @@ html[data-theme="rabbit"] .hsk-library-tools input,html[data-theme="rabbit"] .hs
 
 <script>
 (function(){var K='aminoTheme',d=document,r=d.documentElement,O=['night','rabbit','winter','christmas'];
-var N={night:'Đêm',rabbit:'Thỏ',winter:'Đông',christmas:'Giáng sinh'},I={night:'\uD83C\uDF19',rabbit:'\uD83D\uDC30',winter:'\u2744\uFE0F',christmas:'\uD83C\uDF84'},C={night:'#0b0a1e',rabbit:'#ffd9e8',winter:'#f1f3f8',christmas:'#0b2b1a'};
+var N={night:'Đêm',rabbit:'Thỏ',winter:'Đông',christmas:'Giáng sinh'},I={night:'\uD83C\uDF19',rabbit:'\uD83D\uDC30',winter:'\u2744\uFE0F',christmas:'\uD83C\uDF84'},C={night:'#000000',rabbit:'#000000',winter:'#000000',christmas:'#000000'};
 function nx(t){return O[(O.indexOf(t)+1)%O.length]}
 function set(t,save){var h=d.getElementById('rabbitTheme');
 if(!h)return;
@@ -6979,5 +6979,10 @@ try{rec.start();}catch(e){rec=null;}
 };
 })();
 </script>
+<style id="solidBlackBg">/* Nền ngoài khung chat luôn đen đặc ở mọi giao diện: không gradient, không lớp sương mờ */
+html,html[data-theme]{background:#000!important}
+html[data-theme] body{background:#000!important;background-image:none!important;background-attachment:scroll!important}
+#aminoWinterFrost{display:none!important}
+</style>
 </body>
 </html>
