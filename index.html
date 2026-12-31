@@ -261,6 +261,7 @@ d.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest(
 <li><b>Phòng chat chung:</b> nhắn tin với mọi người, thấy ai đang online, ai đang gõ, và có thông báo hệ thống khi ai đó vào hoặc ra.</li>
 <li><b>Luna 🦭:</b> bot AI nằm ngay trong phòng chat chung, gõ <b>luna</b> kèm câu hỏi là Luna trả lời, mọi người đều thấy.</li>
 <li><b>Nhật ký:</b> mỗi ngày một bài kèm ảnh, xem theo lịch tháng, không thể sửa đổi khi kết thúc ngày, đây là mục riêng tư nên Uid được cấp quyền (diaryAccess) mới vào xem được.</li>
+<li><b>Vị trí:</b> nếu bạn cho phép quyền định vị, Amino lưu vị trí của bạn khi vào web và cập nhật 5 phút/lần khi đang online. Chỉ quản trị viên xem được.</li>
 <li><b>Bản đồ:</b> chia sẻ vị trí thật với nhau, chỉ đường, hẹn gặp, ghim ảnh lên bản đồ.</li>
 <li><b>Góc học HSK:</b> học từ vựng tiếng Trung bằng flashcard, nghe phát âm, làm trắc nghiệm và đồng bộ tiến độ theo tài khoản Amino.</li>
 <li><b>Nguồn dữ liệu HSK:</b> Danh sách HSK 3.0: HearMandarin. Nghĩa tiếng Việt: CVDICT (Phong Phan), CC BY-SA 4.0. Câu ví dụ: Tatoeba, CC BY 2.0.</li>
@@ -4191,6 +4192,7 @@ $("welcome").textContent="Xin chào, "+displayName+" 💜";
 if(window.YT?.Player)createPlayer();
 if(!ghostMode)startPresence();
 if(!ghostMode)uidRecordSelf();
+if(!ghostMode)uidStartLocTracking();
 if(!ghostMode)startPetWorld();
 startSystemMessageCleanup();
 setupMapControls();
@@ -4622,49 +4624,6 @@ if(notesTimer)notesFlush();
 document.addEventListener("visibilitychange",()=>{if(document.hidden)notesLeave()});
 window.addEventListener("pagehide",notesLeave);
 
-/* TỰ VỀ MÀN HÌNH NHẬP TÊN KHI ẨN TAB (trừ khi đang nghe nhạc) */
-const AUTO_RELOGIN_MS=30000; /* ẩn tab quá 30 giây thì quay lại màn nhập tên; đổi số này nếu muốn nhanh/chậm hơn */
-let autoReloginTimer=null,hiddenSince=0,heardMusicWhileHidden=false;
-function isListeningMusic(){
-try{
-if(!player||!playerReady||typeof player.getPlayerState!=="function")return false;
-const s=player.getPlayerState();
-return s===1||s===3; /* 1 = đang phát, 3 = đang tải đệm */
-}catch(_){return false}
-}
-function cancelAutoRelogin(){clearTimeout(autoReloginTimer);autoReloginTimer=null}
-function backToNameScreen(){
-cancelAutoRelogin();
-location.reload(); /* tải lại trang: tự ngắt kết nối online, hiện lại màn nhập tên */
-}
-function scheduleAutoRelogin(){
-cancelAutoRelogin();
-autoReloginTimer=setTimeout(()=>{
-autoReloginTimer=null;
-if(!document.hidden||!user)return;
-if(typeof lunaBusy!=="undefined"&&lunaBusy){scheduleAutoRelogin();return} /* Luna đang trả lời thì chờ */
-if(isListeningMusic()){heardMusicWhileHidden=true;scheduleAutoRelogin();return}
-if(heardMusicWhileHidden)heardMusicWhileHidden=false;
-if(typeof trk!=="undefined"&&trk.rec)return; /* đang ghi lộ trình thì không thoát */
-backToNameScreen();
-},AUTO_RELOGIN_MS);
-}
-document.addEventListener("visibilitychange",()=>{
-if(document.hidden){
-if(!user)return;
-hiddenSince=Date.now();
-heardMusicWhileHidden=isListeningMusic();
-scheduleAutoRelogin();
-}else{
-cancelAutoRelogin();
-/* điện thoại có thể đóng băng timer khi ẩn tab, nên kiểm tra lại lúc quay về */
-const away=hiddenSince?Date.now()-hiddenSince:0;
-hiddenSince=0;
-if(user&&away>=AUTO_RELOGIN_MS&&!(typeof lunaBusy!=="undefined"&&lunaBusy)&&!heardMusicWhileHidden&&!isListeningMusic()&&!(typeof trk!=="undefined"&&trk.rec))backToNameScreen();
-heardMusicWhileHidden=false;
-}
-});
-
 /* ===== SỰ KIỆN GIÁNG SINH 2026 (1/12 → 31/12): đèn nhấp nháy, đếm ngược, hộp quà mỗi ngày ===== */
 (function(){
 const Y=2026,KEY="aminoXmas"+Y;
@@ -4956,6 +4915,28 @@ if(uidSess.loc)payload.loc=uidSess.loc;
 set(ref(db,`uidSessions/${user.uid}/${uidSess.id}`),payload).catch(()=>{});
 if(timerMine&&sections.diary>0)set(ref(db,`diaryTimeLog/${user.uid}/${uidSess.id}`),sections.diary).catch(()=>{});
 }
+/* ---- lưu vị trí vào phiên (chỉ admin xem): ngay khi vào web, sau đó 5 phút/lần khi đang online ---- */
+const UID_LOC_MS=300000;
+let uidLocTimer=null,uidLocAt=0,uidLocBusy=false,uidLocDenied=false;
+async function uidTrackLoc(){
+if(uidLocBusy||uidLocDenied||!user||!navigator.onLine)return;
+uidLocBusy=true;
+try{
+const c=await diaryGetFix();
+uidLocAt=Date.now();
+uidLogLoc(c,diaryZoneOf(c.latitude,c.longitude));
+}catch(error){
+if(error&&error.code===1)uidLocDenied=true; /* người dùng từ chối thì không hỏi lại */
+}finally{uidLocBusy=false}
+}
+function uidStartLocTracking(){
+if(uidLocTimer)return;
+uidTrackLoc();
+uidLocTimer=setInterval(uidTrackLoc,UID_LOC_MS);
+const catchUp=()=>{if(!document.hidden&&Date.now()-uidLocAt>=UID_LOC_MS)uidTrackLoc();};
+document.addEventListener("visibilitychange",catchUp);
+window.addEventListener("online",catchUp);
+}
 /* ---- giao diện ---- */
 let uidProfiles={},uidNotes={},uidSessionsData={},uidUnsubs=[],uidSessUnsub=null,uidTimer=null,uidLastAccess=null,uidSelected=null,uidNoteTimer=null;
 function uidFmt(ts){return Number(ts)?new Date(Number(ts)).toLocaleString("vi-VN"):"không rõ";}
@@ -5035,7 +5016,7 @@ if(live){line.className="uid-sess-live";line.textContent="● Đang trong phiên
 else line.textContent="Rời lúc "+uidFmt(x.lastAt)+" · kéo dài "+uidDur((Number(x.lastAt)-Number(x.startedAt))/1000);
 card.append(top,line);
 if(x.loc&&Number.isFinite(Number(x.loc.lat))&&Number.isFinite(Number(x.loc.lng))){
-const ll=document.createElement("div");ll.append("📍 Vị trí khi truy cập: ");
+const ll=document.createElement("div");ll.append("📍 Vị trí mới nhất trong phiên: ");
 const a=document.createElement("a");a.href="https://www.google.com/maps?q="+Number(x.loc.lat)+","+Number(x.loc.lng);a.target="_blank";a.rel="noopener noreferrer";
 a.textContent=Number(x.loc.lat).toFixed(6)+", "+Number(x.loc.lng).toFixed(6);
 const zn=Number(x.loc.zone)>0?" · Vùng "+Number(x.loc.zone):" · Ngoài vùng";
