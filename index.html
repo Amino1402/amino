@@ -728,7 +728,7 @@ let player=null,playerReady=false;
 let currentVideoId="",latestMusicState=null;
 let applyingRemoteState=false,lastAppliedRevision=null;
 let presenceStarted=false,musicListenerStarted=false;
-let ghostMode=false; /* tên đăng nhập "1406": chế độ ẩn danh, không online, không ghi lịch sử */
+let ghostMode=false; /* tên đăng nhập "1406": không online, không hiện trong chat và mục người xem nhật ký; vẫn lưu log UID */
 let typingListenerStarted=false;
 let typingWriteTimer=null,typingClearTimer=null,lastTypingText="";
 let applyingTimer=null;
@@ -1476,7 +1476,7 @@ console.warn("Không thể đóng lượt xem nhật ký:",error);
 }
 /* Mỗi lần mở một ngày sẽ tạo một lượt xem mới */
 async function startDiaryVisit(dateKey){
-if(!user||!db||!diaryPageUnlocked)return;
+if(!user||!db||!diaryPageUnlocked||ghostMode)return;
 await closeDiaryVisit();
 const visitRef=push(ref(db,`diaryViews/${dateKey}`));
 const disconnectHandler=onDisconnect(visitRef);
@@ -4176,8 +4176,8 @@ showAminoHostNotice();
 $("welcome").textContent="Xin chào, "+displayName+" 💜";
 if(window.YT?.Player)createPlayer();
 if(!ghostMode)startPresence();
-if(!ghostMode)uidRecordSelf();
-if(!ghostMode)uidStartLocTracking();
+uidRecordSelf();
+uidStartLocTracking();
 if(!ghostMode)startPetWorld();
 startSystemMessageCleanup();
 setupMapControls();
